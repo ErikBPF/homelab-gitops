@@ -100,11 +100,18 @@ missed those agents.
    ```bash
    for pod in wazuh-manager-master-0 wazuh-manager-worker-0; do
      echo "== $pod"
+     n=$(kubectl --context homelab -n wazuh exec "$pod" -c wazuh-manager -- \
+           sh -c 'wc -l < /var/ossec/logs/alerts/alerts.json')
+     echo "alerts: $n"
+     [ "$n" = 0 ] && { echo "no local alerts; nothing to ship"; continue; }
      kubectl --context homelab -n wazuh exec "$pod" -c wazuh-manager -- \
-       sh -c 'wc -l /var/ossec/logs/alerts/alerts.json; tail -n 1 /var/ossec/logs/alerts/alerts.json' \
-       | jq -s '.[0], (.[1] | {rule_id: .rule.id, level: .rule.level, manager: .manager.name, agent: .agent.name})'
+       tail -n 1 /var/ossec/logs/alerts/alerts.json \
+       | jq '{id, timestamp, rule_id: .rule.id, level: .rule.level, manager: .manager.name, agent: .agent.name}'
    done
    ```
+
+   `wc -l < file` keeps the count as the only output; a file operand would
+   append the filename and break any parse of the same line.
 
 3. Query Loki through the gateway:
 
@@ -123,15 +130,26 @@ missed those agents.
    To attribute an entry to the manager that wrote it, parse the line instead
    of relying on a pod label (the pipeline does not add one):
 
+   Take the alert `id` and `timestamp` printed in step 2 for a **fresh**
+   worker alert, then query a window that covers that timestamp and require
+   the same id:
+
    ```bash
+   ID=<id from step 2>
+   TS=<timestamp from step 2>
+   START=$(date -u -d "$TS" +%s)000000000
+   END=$(date -u -d "$TS + 5 minutes" +%s)000000000
    curl -sG http://127.0.0.1:8080/loki/api/v1/query_range \
-     --data-urlencode 'query={job="wazuh-alerts"} | json | manager_name="wazuh-manager-worker"' \
+     --data-urlencode "query={job=\"wazuh-alerts\"} | json | manager_name=\"wazuh-manager-worker\" | id=\"$ID\"" \
+     --data-urlencode "start=$START" --data-urlencode "end=$END" \
      --data-urlencode 'limit=5' \
      | jq -r '.data.result[].values[][1]'
    ```
 
-   If the worker has alerts locally and this returns nothing, the worker
-   shipper is not forwarding and the master-only picture looked healthy.
+   Requiring the id inside a window anchored to that alert avoids passing on
+   an older entry, and avoids a false failure when the local alert falls
+   outside a default query range. If the worker has this alert locally and
+   the query returns nothing, its shipper is not forwarding.
 
 4. In Grafana Explore, select the Loki datasource and run:
 
