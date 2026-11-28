@@ -154,11 +154,23 @@ pod keeps the environment value it started with. Order matters:
    replacement pod loads the old key again.
 2. Restart and wait: `kubectl -n monitoring rollout restart deployment/unpoller`
    then `kubectl -n monitoring rollout status deployment/unpoller`.
-3. Confirm fresh controller metrics before revoking the old key. The
-   NetworkPolicy admits only the Prometheus scraper, so query Prometheus
-   rather than the pod:
-   `curl -fsS 'https://prometheus.homelab.pastelariadev.com/api/v1/query?query=unifi_device_uptime_seconds'`
-   must return a current sample for the gateway.
+3. Confirm a scrape from the replacement pod before revoking the old key. An
+   unfiltered instant query can still return the old pod's last sample until
+   Prometheus marks it stale, and the result timestamp is the query time, so
+   compare the sample time instead:
+
+   ```bash
+   RESTART=$(date +%s)
+   kubectl -n monitoring rollout restart deployment/unpoller
+   kubectl -n monitoring rollout status deployment/unpoller
+   curl -fsS --get \
+     --data-urlencode 'query=timestamp(unifi_device_uptime_seconds{job="unpoller"})' \
+     https://prometheus.homelab.pastelariadev.com/api/v1/query \
+     | jq -e --argjson t "$RESTART" '[.data.result[].value[1] | tonumber] | max > $t'
+   ```
+
+   Only a sample observed after the restart proves the replacement pod is
+   polling with the new key.
 
 Rollout status alone does not prove the controller accepted the new key.
 
