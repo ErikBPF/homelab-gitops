@@ -109,15 +109,17 @@ grep -Fq 'probe_success{job="blackbox-gateway"}' "$gateway"
 grep -Fq 'unifi_device_load_average_5' "$gateway"
 grep -Fq 'unifi_device_memory_utilization_ratio' "$gateway"
 grep -Fq 'unifi_device_wan_speed_bps' "$gateway"
-# The no-flow rule must be gated on the WAN link, not on generic uptime.
-test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-collector-down") | .data[0].model.expr' "$gateway" | grep -c 'unifi_device_wan_speed_bps')" -ge 1
+# The no-flow branch is deferred until unpoller exposes the uplink label, so
+# the rule must not reference a WAN metric, and the deferral must be recorded.
+test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-collector-down") | .data[0].model.expr' "$gateway" | grep -c 'unifi_device_wan_speed_bps')" -eq 0
+grep -Fq 'no-flow branch is deferred' "$gateway"
 # Blackbox modules live in a file, and the Deployment must roll on change.
 grep -Fq 'checksum/blackbox-config' platform/monitoring/templates/blackbox-exporter.yaml
 test -f platform/monitoring/files/blackbox.yml
 # Envelope bytes per decoded record, not per message.
 jq -e '.panels[] | select(.title == "Envelope bytes per record") | .targets[0].expr | contains("flowset_records_total")' platform/monitoring/files/dashboards/ipfix-flows.json >/dev/null
 jq -e '.panels[] | select(.title == "Flow rate") | .targets[0].expr | contains("flowset_records_total")' platform/monitoring/files/dashboards/ipfix-flows.json >/dev/null
-grep -Fq 'goflow2_flow_process_nf_total{job="goflow2"}' "$gateway"
+grep -Fq 'absent(up{job="goflow2"} == 1)' "$gateway"
 # unpoller 2.34.0 exposes no wan status or error counters, and no per-interface
 # rate gauges. These names must not reappear; the inventory in
 # docs/unpoller-metrics.md (homelab-gitops platform/unpoller) is authoritative.
@@ -138,12 +140,14 @@ fi
 # Evaluate the IPFIX alert against the four states the reviewer named. promtool
 # is installed in CI by validate.sh; locally use nix shell nixpkgs#prometheus.cli.
 if command -v promtool >/dev/null; then
+  (
   tmprule=$(mktemp); tmptest=$(mktemp)
   trap 'rm -f "$tmprule" "$tmptest"' EXIT
   { echo "groups:"; echo "  - name: g"; echo "    rules:"; echo "      - alert: ipfix-collector-down"; echo "        expr: |";
-    yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-collector-down") | .data[0].model.expr' "$gateway" | sed 's/^/          /'; } >"$tmprule"
+    { echo "          ("; yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-collector-down") | .data[0].model.expr' "$gateway" | sed 's/^/          /'; echo "          ) > 0"; }; } >"$tmprule"
   sed "s|@RULE_FILE@|$tmprule|" tests/gateway-ipfix-alert.promtooltest.yaml >"$tmptest"
   promtool test rules "$tmptest" >/dev/null
+  )
 fi
 
 echo "monitoring dashboards contract: ok"

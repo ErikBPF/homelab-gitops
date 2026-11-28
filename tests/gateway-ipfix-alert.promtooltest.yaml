@@ -26,8 +26,7 @@ tests:
     alert_rule_test:
       - eval_time: 5m
         alertname: ipfix-collector-down
-        exp_alerts:
-          - exp_labels: {}
+        exp_alerts: []
   - interval: 1m
     input_series:
       - series: 'up{job="goflow2"}'
@@ -39,8 +38,7 @@ tests:
     alert_rule_test:
       - eval_time: 5m
         alertname: ipfix-collector-down
-        exp_alerts:
-          - exp_labels: {}
+        exp_alerts: []
   - interval: 1m
     input_series:
       - series: 'up{job="goflow2"}'
