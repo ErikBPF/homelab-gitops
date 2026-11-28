@@ -63,6 +63,7 @@ for contract in \
   tests/openwebui-contract.sh \
   tests/unpoller-contract.sh \
   tests/monitoring-contract.sh \
+  tests/monitoring-dashboards.sh \
   tests/monitoring-promql.py \
   tests/grafana-alert-template_test.go \
   tests/grafana-alert-status.sh \
