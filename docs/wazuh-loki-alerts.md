@@ -82,22 +82,28 @@ missed those agents.
 
 ## Verification recipe
 
-1. Confirm the sidecar is ready and its logs are clean:
+1. Confirm both sidecars are ready and their logs are clean. Manager alerts
+   left only in the worker's own file never reach Loki through the master:
 
    ```bash
-   kubectl --context homelab -n wazuh get pod wazuh-manager-master-0 \
-     -o jsonpath='{range .spec.containers[*]}{.name}{"\n"}{end}'
-   kubectl --context homelab -n wazuh logs wazuh-manager-master-0 \
-     -c unifi-log-ship --tail=50
+   for pod in wazuh-manager-master-0 wazuh-manager-worker-0; do
+     kubectl --context homelab -n wazuh get pod "$pod" \
+       -o jsonpath='{range .spec.containers[*]}{.name}{"\n"}{end}'
+     kubectl --context homelab -n wazuh logs "$pod" -c unifi-log-ship --tail=50
+   done
    ```
 
-2. Wait for one alert, or use the next alert Wazuh produces, and read its
-   labels from the source file:
+2. Read the last alert each manager wrote. A worker with an empty file has
+   nothing to ship, and that is expected; a worker with alerts must show them
+   in Loki.
 
    ```bash
-   kubectl --context homelab -n wazuh exec wazuh-manager-master-0 \
-     -c wazuh-manager -- tail -n 1 /var/ossec/logs/alerts/alerts.json \
-     | jq '{rule_id: .rule.id, level: .rule.level, agent: .agent.name}'
+   for pod in wazuh-manager-master-0 wazuh-manager-worker-0; do
+     echo "== $pod"
+     kubectl --context homelab -n wazuh exec "$pod" -c wazuh-manager -- \
+       sh -c 'wc -l /var/ossec/logs/alerts/alerts.json; tail -n 1 /var/ossec/logs/alerts/alerts.json' \
+       | jq -s '.[0], (.[1] | {rule_id: .rule.id, level: .rule.level, manager: .manager.name, agent: .agent.name})'
+   done
    ```
 
 3. Query Loki through the gateway:
@@ -113,6 +119,19 @@ missed those agents.
    Expected stream labels (at least these): `job="wazuh-alerts"`,
    `rule_id="<rule.id>"`, `level="<rule.level>"`, `agent="<agent.name>"`.
    Alloy also adds `filename="/wazuh-logs/alerts/alerts.json"` from `__path__`.
+
+   To attribute an entry to the manager that wrote it, parse the line instead
+   of relying on a pod label (the pipeline does not add one):
+
+   ```bash
+   curl -sG http://127.0.0.1:8080/loki/api/v1/query_range \
+     --data-urlencode 'query={job="wazuh-alerts"} | json | manager_name="wazuh-manager-worker"' \
+     --data-urlencode 'limit=5' \
+     | jq -r '.data.result[].values[][1]'
+   ```
+
+   If the worker has alerts locally and this returns nothing, the worker
+   shipper is not forwarding and the master-only picture looked healthy.
 
 4. In Grafana Explore, select the Loki datasource and run:
 
