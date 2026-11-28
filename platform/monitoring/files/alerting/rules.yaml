@@ -3307,7 +3307,7 @@ groups:
         execErrState: KeepLast
         annotations:
           summary: "goflow2 on kepler is down, has never received a flow while the WAN link is up, or its flow rate is zero"
-          verify: "goflow2 native /metrics exposes no per-flow src/dst dimensions; this alert uses only exporter health and record counters"
+          verify: "goflow2 native /metrics exposes no per-flow src/dst dimensions; this alert uses only exporter health and record counters. The WAN gate is scoped to the gateway name; the uplink label is unknown until unpoller is deployed"
           runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#gateway-health
         labels: {severity: critical, category: availability}
         data:
@@ -3319,16 +3319,10 @@ groups:
               instant: true
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
-                max by (job) (up{job="goflow2"}) == 0
-                or absent(up{job="goflow2"})
+                absent(up{job="goflow2"} == 1)
                 or (
-                  sum(rate(goflow2_flow_process_nf_total{job="goflow2"}[5m])) == 0
-                  and on() (max by (job) (up{job="goflow2"}) == 1)
-                  and on() (max by (name) (unifi_device_wan_speed_bps{name="ISS"}) > 0)
-                )
-                or (
-                  absent_over_time(goflow2_flow_process_nf_total{job="goflow2"}[15m])
-                  and on() (max by (job) (up{job="goflow2"}) == 1)
+                  absent(sum(rate(goflow2_flow_process_nf_total{job="goflow2"}[5m])) > 0)
+                  and on() (up{job="goflow2"} == 1)
                   and on() (max by (name) (unifi_device_wan_speed_bps{name="ISS"}) > 0)
                 )
           - refId: B

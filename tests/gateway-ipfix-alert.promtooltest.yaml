@@ -1,0 +1,55 @@
+rule_files: [@RULE_FILE@]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="goflow2"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ipfix-collector-down
+        exp_alerts:
+          - exp_labels: {}
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ipfix-collector-down
+        exp_alerts:
+          - exp_labels: {}
+  - interval: 1m
+    input_series:
+      - series: 'up{job="goflow2"}'
+        values: '1x10'
+      - series: 'unifi_device_wan_speed_bps{name="ISS"}'
+        values: '1000x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ipfix-collector-down
+        exp_alerts:
+          - exp_labels: {}
+  - interval: 1m
+    input_series:
+      - series: 'up{job="goflow2"}'
+        values: '1x10'
+      - series: 'goflow2_flow_process_nf_total{job="goflow2"}'
+        values: '100x10'
+      - series: 'unifi_device_wan_speed_bps{name="ISS"}'
+        values: '1000x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ipfix-collector-down
+        exp_alerts:
+          - exp_labels: {}
+  - interval: 1m
+    input_series:
+      - series: 'up{job="goflow2"}'
+        values: '1x10'
+      - series: 'goflow2_flow_process_nf_total{job="goflow2"}'
+        values: '0+60x10'
+      - series: 'unifi_device_wan_speed_bps{name="ISS"}'
+        values: '1000x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ipfix-collector-down
+        exp_alerts: []

@@ -135,4 +135,15 @@ if grep -Eiq 'flow.*burst|burst.*flow' "$gateway"; then
   exit 1
 fi
 
+# Evaluate the IPFIX alert against the four states the reviewer named. promtool
+# is installed in CI by validate.sh; locally use nix shell nixpkgs#prometheus.cli.
+if command -v promtool >/dev/null; then
+  tmprule=$(mktemp); tmptest=$(mktemp)
+  trap 'rm -f "$tmprule" "$tmptest"' EXIT
+  { echo "groups:"; echo "  - name: g"; echo "    rules:"; echo "      - alert: ipfix-collector-down"; echo "        expr: |";
+    yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-collector-down") | .data[0].model.expr' "$gateway" | sed 's/^/          /'; } >"$tmprule"
+  sed "s|@RULE_FILE@|$tmprule|" tests/gateway-ipfix-alert.promtooltest.yaml >"$tmptest"
+  promtool test rules "$tmptest" >/dev/null
+fi
+
 echo "monitoring dashboards contract: ok"
