@@ -22,7 +22,6 @@ resources:
   - alloy-metrics.yaml
   - wazuh.yaml
   - wazuh-backup-observer.yaml
-  - airflow.yaml
   - cognee.yaml
   - litellm.yaml
   - mcp-echo.yaml

@@ -25,7 +25,6 @@ COMPONENTS = (
     "apps/home-services/changedetection",
     "apps/home-services/immich",
     "apps/home-services/karakeep",
-    "apps/homelab/airflow",
     "apps/homelab/langfuse",
     "platform/alloy-metrics",
     "platform/authentik",
