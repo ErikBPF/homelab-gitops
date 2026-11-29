@@ -114,7 +114,7 @@ The root app manages 23 child applications (24 Argo Applications including
 
 - `argocd`, `traefik`, `csi-driver-nfs`, `external-secrets`, `cert-manager`,
   `clickhouse-operator`, `kube-state-metrics`, `alloy-metrics`, `keda`,
-  `monitoring`, `loki`, `scrutiny`, `wazuh`, `authentik`, `airflow`,
+  `monitoring`, `loki`, `scrutiny`, `wazuh`, `authentik`,
   `langfuse`, `litellm`, `mcp-echo`, `openwebui`, `changedetection`,
   `karakeep`, `immich`, and the `cognee` graph+RAG experiment.
 - Traefik is the default IngressClass behind Kepler's `.250` L4 endpoint.

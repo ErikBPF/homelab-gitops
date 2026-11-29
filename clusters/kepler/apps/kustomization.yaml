@@ -13,6 +13,7 @@ resources:
   - csi-driver-nfs.yaml
   - keda.yaml
   - traefik.yaml
+  - ha-tts.yaml
   - karakeep.yaml
   - langfuse.yaml
   - loki.yaml
@@ -22,11 +23,11 @@ resources:
   - alloy-metrics.yaml
   - wazuh.yaml
   - wazuh-backup-observer.yaml
-  - airflow.yaml
   - cognee.yaml
   - litellm.yaml
   - mcp-echo.yaml
   - openwebui.yaml
+  - unpoller.yaml
 
 # Every child Application syncs `main` automatically. Main is protected by the
 # required kubeconform check and changes only through reviewed PRs; `prune`

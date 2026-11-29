@@ -55,11 +55,6 @@ status:
 grafana-alert-status:
     scripts/grafana-alert-status.sh
 
-# One-time migration: copy current Helm runtime values into Vault without output.
-# Reads an OpenBao operator token from stdin.
-capture-airflow-runtime-to-vault:
-    scripts/capture-airflow-runtime-to-vault.sh
-
 # Recreate first-wave workload values and Wazuh certificates in Vault.
 # Reads an OpenBao operator token from stdin; preserves only shared webhooks.
 bootstrap-runtime-secrets:
