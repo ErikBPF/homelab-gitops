@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import json
 import os
+from pathlib import Path
 
 from aiohttp import web
 import edge_tts
@@ -11,12 +12,18 @@ VOICE = "pt-BR-ThalitaMultilingualNeural"
 
 
 def create_app():
-    token = os.environ["TTS_API_KEY"].encode()
-    if not token:
-        raise ValueError("TTS_API_KEY is required")
+    token_path = Path(os.environ["TTS_API_KEY_FILE"])
+    if not token_path.read_bytes().strip():
+        raise ValueError("A backend credential is required")
     slots = asyncio.Semaphore(2)
 
     async def speech(request):
+        try:
+            token = token_path.read_bytes().strip()
+        except OSError:
+            raise web.HTTPServiceUnavailable(text="Speech authentication unavailable") from None
+        if not token:
+            raise web.HTTPServiceUnavailable(text="Speech authentication unavailable")
         if not hmac.compare_digest(request.headers.get("Authorization", "").encode(), b"Bearer " + token):
             raise web.HTTPUnauthorized()
         try:
@@ -37,7 +44,7 @@ def create_app():
         ):
             raise web.HTTPBadRequest(text="Unsupported speech parameters")
         # Preserve the previous Thalita cadence at HA's default speed.
-        rate = "+25%" if speed == 1 else f"{round((speed - 1) * 100):+d}%"
+        rate = f"{round((1.25 * speed - 1) * 100):+d}%"
         audio = bytearray()
         try:
             async with asyncio.timeout(30), slots:

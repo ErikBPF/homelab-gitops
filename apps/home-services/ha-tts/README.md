@@ -6,7 +6,8 @@ Home Assistant. LiteLLM calls its authenticated `/v1/audio/speech` endpoint at
 the gateway. The existing wildcard Kubernetes proxy provides TLS.
 
 OpenBao's dedicated `home-services/ha-tts:TTS_API_KEY` credential is projected by
-ESO. It is independent of HA inference and actuation credentials. The owning
+ESO. The pod reads the projected Secret on each request, so credential refresh
+does not require a restart. It is independent of HA inference and actuation credentials. The owning
 `homelab-iac` unit also supplies it to the gateway as a sensitive model override.
 Neither the key nor request text is logged. `/health` checks process readiness,
 not Microsoft's availability.
@@ -25,3 +26,8 @@ Provision the IaC secret first, deploy this app and the ESO namespace grant, the
 apply the gateway route and HA key grant. Refresh HA's existing TTS parent through
 its supported configuration flow after the gateway returns valid MP3. Roll back
 the HA pipeline selection before removing a speech route it still uses.
+
+For a credential rotation, apply the IaC secret update, force an ESO refresh,
+verify the replacement key succeeds and the retired key returns 401, then apply
+the gateway credential update and verify gateway MP3. This coordinated maintenance
+sequence can briefly interrupt speech between the backend and gateway updates.
