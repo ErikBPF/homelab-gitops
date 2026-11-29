@@ -137,18 +137,21 @@ missed those agents.
    ```bash
    ID=<id from step 2>
    TS=<timestamp from step 2>
+   MGR=<manager from step 2>
    START=$(date -u -d "$TS" +%s)000000000
    END=$(date -u -d "$TS + 5 minutes" +%s)000000000
    curl -sG http://127.0.0.1:8080/loki/api/v1/query_range \
-     --data-urlencode "query={job=\"wazuh-alerts\"} | json | manager_name=\"wazuh-manager-worker\" | id=\"$ID\"" \
+     --data-urlencode "query={job=\"wazuh-alerts\"} | json | manager_name=\"$MGR\" | id=\"$ID\"" \
      --data-urlencode "start=$START" --data-urlencode "end=$END" \
      --data-urlencode 'limit=5' \
      | jq -r '.data.result[].values[][1]'
    ```
 
-   Requiring the id inside a window anchored to that alert avoids passing on
-   an older entry, and avoids a false failure when the local alert falls
-   outside a default query range. If the worker has this alert locally and
+   Using the manager name recorded from the same alert avoids a false
+   "not forwarding" verdict when the worker's reported name differs from the
+   pod name. Requiring the id inside a window anchored to that alert avoids
+   passing on an older entry, and avoids a false failure when the local alert
+   falls outside a default query range. If the worker has this alert locally and
    the query returns nothing, its shipper is not forwarding.
 
 4. In Grafana Explore, select the Loki datasource and run:
