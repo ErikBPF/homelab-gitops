@@ -119,7 +119,22 @@ process; it does not prove the gateway sent a record in the last interval.
 
 ## Rollback
 
-Revert this commit and let Argo sync. The three new rules were never synced to
-Grafana, so no `deleteRules` tombstone is needed for them. Removing a
-file-provisioned rule that was already synced needs a tombstone; that does not
-apply here. The five existing gateway rules are not edited.
+Pre-sync (no Argo sync has run since the merge): revert the commit and let Argo
+sync. The three new rules were never provisioned, so nothing lingers in Grafana.
+
+Post-sync (Grafana already lists the rules): reverting the files alone leaves
+file-provisioned rules in Grafana's database. Revert the commit, add these three
+UIDs to `deleteRules` in `platform/monitoring/files/alerting/rules.yaml`, and
+let Argo sync:
+
+```yaml
+deleteRules:
+  - {orgId: 1, uid: ipfix-export-stale}
+  - {orgId: 1, uid: unpoller-scrape-down}
+  - {orgId: 1, uid: ipfix-decoder-errors}
+```
+
+Verify with the provisioning API that the three UIDs are gone, then remove the
+tombstones in a later change if you want the file to match a never-provisioned
+state. The five existing gateway rules and their thresholds are not edited, so
+they need no rollback action.

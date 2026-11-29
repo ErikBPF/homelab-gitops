@@ -231,7 +231,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "verify: goflow2 export delay gauge; the red line at 120s is the ipfix-export-stale threshold. A silently stopped exporter leaves the scrape green but raises this delay.",
+      "description": "verify: goflow2 export delay gauge; the red line at 120s is the ipfix-export-stale threshold. It shows late exports; a full export stop does not age this gauge (see #277).",
       "fieldConfig": {
         "defaults": {
           "unit": "s",

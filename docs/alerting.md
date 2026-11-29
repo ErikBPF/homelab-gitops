@@ -62,11 +62,12 @@ WAN or the LAN is down.
 ### IPFIX export stale
 
 `ipfix-export-stale` fires when the maximum export delay stays above 120s for
-15 minutes. The collector scrape can stay green while the exporter stops
-sending, so the delay gauge is the only measured signal for a silent stop.
-First check the exporter process on kepler, then its IPFIX destination and
-firewall path. Do not silence this rule while the delay remains high; the
-dashboard is refreshed from the same gauge.
+15 minutes. It detects late messages: the gauge compares receipt time with the
+gateway's export timestamp. A total export stop does not age the last value, so
+this rule cannot catch it; the no-flow follow-up (#277) owns that case. First
+check the exporter process on kepler, then its IPFIX destination and firewall
+path. Do not silence this rule while the delay remains high; the dashboard is
+refreshed from the same gauge.
 
 ### unpoller scrape target down
 

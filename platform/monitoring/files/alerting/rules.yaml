@@ -3329,9 +3329,10 @@ groups:
             datasourceUid: __expr__
             model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}
 
-      # A stopped exporter can leave its scrape target green while the export
-      # delay gauge climbs. The delay is the only measured signal for a silent
-      # export stop, so it gets its own rule.
+      # The delay gauge measures receipt time against the gateway's export
+      # timestamp, so it detects late messages. A full export stop does not
+      # age the last value; that case is the no-flow follow-up (#277), not this
+      # rule.
       - uid: ipfix-export-stale
         title: IPFIX export stale
         condition: C
@@ -3339,8 +3340,8 @@ groups:
         noDataState: OK
         execErrState: KeepLast
         annotations:
-          summary: "goflow2 export delay above 120s for 15m; the exporter may have stopped while the scrape target stays up"
-          verify: "goflow2_flow_process_nf_delay_seconds is a per-process gauge. Confirm the exporter on kepler still sends IPFIX to the collector"
+          summary: "goflow2 export delay above 120s for 15m; exported messages are arriving late"
+          verify: "goflow2_flow_process_nf_delay_seconds is a per-process gauge and does not age when export stops. Check the exporter time and path; silent-stop detection is the no-flow follow-up (#277)"
           runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#ipfix-export-stale
         labels: {severity: critical, category: availability}
         data:
