@@ -170,24 +170,23 @@ pod keeps the environment value it started with. Order matters:
    kubectl -n monitoring rollout status deployment/unpoller
    ```
 
-3. Confirm a scrape from the replacement pod before revoking the old key:
+3. Confirm a scrape from the replacement pod before revoking the old key. An
+   empty baseline accepts any pod, so refuse to continue without one, and
+   select the pod the rollout created rather than any series for the job:
 
    ```bash
-   curl -fsS --get --data-urlencode 'query=timestamp(unifi_device_uptime_seconds{job="unpoller"})' \
+   test -n "$OLD" || { echo "baseline empty; do not revoke the old key"; exit 1; }
+   POD=$(kubectl -n monitoring get pods -l app=unpoller \
+     --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}')
+   curl -fsS --get \
+     --data-urlencode "query=timestamp(unifi_device_uptime_seconds{job=\"unpoller\",pod=\"$POD\"})" \
      "$PROM/api/v1/query" \
-     | jq -e --argjson t "$CUTOFF" --arg old "$OLD" '
-         ($old | split(",")) as $prev
-         | [ .data.result[]
-             | select((.value[1] | tonumber) > $t)
-             | (.metric.pod // .metric.instance) as $i
-             | select(($prev | index($i)) == null) ]
-         | length > 0'
+     | jq -e --argjson t "$CUTOFF" '[.data.result[].value[1] | tonumber] | max > $t'
    ```
 
-   The old pod can still be scraped while the rollout finishes, so require a
-   sample newer than the cutoff **and** from a pod (or instance) that did not
-   exist before the restart. Only that proves the replacement pod polls with
-   the new key.
+   The retiring pod can still be scraped while the rollout finishes, so require
+   a sample newer than the cutoff from the exact replacement pod. Only that
+   proves the new pod polls with the new key.
 
 Rollout status alone does not prove the controller accepted the new key.
 
