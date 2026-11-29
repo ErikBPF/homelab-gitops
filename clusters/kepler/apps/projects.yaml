@@ -80,7 +80,6 @@ spec:
   sourceRepos:
     - ssh://git@ssh.github.com:443/ErikBPF/homelab-gitops.git
   destinations:
-    - {server: https://kubernetes.default.svc, namespace: airflow}
     - {server: https://kubernetes.default.svc, namespace: cognee}
     - {server: https://kubernetes.default.svc, namespace: langfuse}
     - {server: https://kubernetes.default.svc, namespace: litellm}

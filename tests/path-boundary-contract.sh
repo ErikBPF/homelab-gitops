@@ -5,11 +5,6 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 repo=ssh://git@ssh.github.com:443/ErikBPF/homelab-gitops.git
 apps=$root/clusters/kepler/apps
 
-for service in airflow; do
-  test -d "$root/apps/homelab/$service"
-  test ! -e "$root/apps/$service"
-done
-
 projects=$apps/projects.yaml
 test -f "$projects"
 python - "$projects" <<'PY'
@@ -45,7 +40,7 @@ for name in ('authentik', 'monitoring'):
     assert all(dep['repository'] in expected for dep in chart['dependencies']), name
 PYTEST
 
-test "$(yq -r 'select(.metadata.name == "homelab") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "airflow,cognee,langfuse,litellm,mcp-echo,openwebui"
+test "$(yq -r 'select(.metadata.name == "homelab") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "cognee,langfuse,litellm,mcp-echo,openwebui"
 test "$(yq -r 'select(.metadata.name == "home-services") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "changedetection,immich,karakeep"
 
 if grep -R -l '^kind: Namespace$' "$root/apps/homelab" "$root/apps/home-services"; then
@@ -62,11 +57,6 @@ fi
 
 for app in argocd alloy-metrics csi-driver-nfs external-secrets keda kube-state-metrics traefik; do
   test "$(yq -r '.spec.project' "$apps/$app.yaml")" = platform
-done
-
-for app in airflow; do
-  test "$(yq -r '.spec.project' "$apps/$app.yaml")" = homelab
-  test "$(yq -r '.spec.source.path' "$apps/$app.yaml")" = "apps/homelab/$app"
 done
 
 python - "$apps" <<'PY'
