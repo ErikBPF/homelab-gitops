@@ -40,6 +40,56 @@ omit credentials and raw security-event values. Source-render tests cannot prove
 Discord receipt or operator usefulness. Those require a staffed, bounded
 firing/resolved delivery check.
 
+## Gateway health
+
+`gateway-health` covers the UniFi gateway reachability and the IPFIX collector.
+The management probe targets `https://192.168.10.1` with the `https_insecure`
+blackbox module, because the gateway serves a device-local certificate. A probe
+failure means the cluster cannot reach the management UI; it does not prove the
+WAN or the LAN is down.
+
+| Rule | First safe check |
+|---|---|
+| Gateway management endpoint down | Check the blackbox exporter target and reach the gateway UI from the cluster network. Do not change the probe to skip a real network failure. |
+| Gateway load high for 15m | Inspect the gateway dashboard CPU/load panels and the UniFi console. A single load spike is not the signal; the rule waits 15m. |
+| Gateway memory high for 15m | Inspect memory used/installed and the console's recent events. Do not reboot the gateway as a first step. |
+| WAN interface down or rising errors | Check the WAN status, receive/transmit error counters and the ISP path. A failover WAN going offline still reduces redundancy. |
+| IPFIX collector down | Check `up{job="goflow2"}` on kepler and the collector logs. Detection is scrape-only: a healthy collector that receives no records stays quiet until [#277](https://github.com/ErikBPF/homelab-gitops/issues/277) restores the no-flow branch. Flow-volume bursts are not alerted. |
+| IPFIX export stale | Compare `max(goflow2_flow_process_nf_delay_seconds)` with the 120s threshold. Check the exporter process on kepler and its IPFIX destination. A green scrape target does not prove that export continues. |
+| unpoller scrape target down | Check `up{job="unpoller"}` and the unpoller pod in the `monitoring` namespace. A missing series is no-data, not down. Fix the scrape path before trusting any `unifi_*` panel or rule. |
+| IPFIX decoder errors | Read `increase(goflow2_flow_decoder_error_total[15m])` per router and name, then compare the collector log around the first error. A missing counter means no decode errors in the window. |
+
+### IPFIX export stale
+
+`ipfix-export-stale` fires when the maximum export delay stays above 120s for
+15 minutes. It detects late messages: the gauge compares receipt time with the
+gateway's export timestamp. A total export stop does not age the last value, so
+this rule cannot catch it; the no-flow follow-up (#277) owns that case. First
+check the exporter process on kepler, then its IPFIX destination and firewall
+path. Do not silence this rule while the delay remains high; the dashboard is
+refreshed from the same gauge.
+
+### unpoller scrape target down
+
+`unpoller-scrape-down` fires when `up{job="unpoller"}` reports zero for 10
+minutes. The rule is scrape-only and uses no-data for a missing series. Start
+with the unpoller pod and ServiceMonitor, then check its UniFi console
+credentials. Every `unifi_*` gateway panel and the other gateway rules depend on
+this scrape.
+
+### IPFIX decoder errors
+
+`ipfix-decoder-errors` fires when `sum(increase(goflow2_flow_decoder_error_total[15m]))`
+is above zero for 15 minutes. It reports malformed IPFIX the collector received,
+not missing flows. Compare the error labels with the exporter configuration and
+the collector log at the first error. The counter is absent while it is zero, so
+the rule treats no-data as OK.
+
+The gateway and IPFIX dashboards mark unconfirmed metric names with a `verify`
+tag. `unifi_*` depends on the unpoller Prometheus namespace. Stock goflow2
+exports exporter counters, not per-flow `src_addr`, `dst_addr` or `dst_port`;
+the per-flow panels stay empty until a flow-record exporter supplies them.
+
 ## Host integrity
 
 The five `host-integrity-*` rules report findings, incomplete coverage, expired
@@ -89,3 +139,54 @@ The expectation namespace is trusted monitoring configuration. S01 rejects
 not authenticate a remote-write client: a writer with access to Prometheus could
 forge metrics, including expectation series. Review receiver access separately;
 do not grant an untrusted exporter write access based on these rules.
+
+## IaC drift health
+
+Discovery's daily `homelab-iac-drift.service` is the single expected lifecycle
+producer. Desktop owns its timer, bootstrap and whole-service result publication;
+IaC's existing notifier owns drift findings. These four Grafana rules add only
+execution/delivery health. A completed drift result is healthy execution and
+must not create a second infrastructure-drift finding message.
+
+| Rule UID suffix (`homelab-iac-drift-`) | Meaning / first action |
+|---|---|
+| `execution-health` | Finished error, timeout or exhausted lock wait; or still running beyond 3,780 seconds. Inspect the named unit and protected lifecycle receipt. Do not retry or apply infrastructure from an alert. |
+| `delivery-health` | A completed check reports failed, unconfigured or unknown required notification delivery. Investigate the existing notifier; a healthy check does not prove recipient receipt. Execution failures take priority over this class. |
+| `stale` | No completed clean/drift check within 26 hours. Daily cadence plus 15-minute jitter, a 63-minute conservative lifecycle budget and 42-minute ingestion margin make this provisional threshold. Running beyond its deadline or a finished failure takes priority. A newly published old timestamp does not renew completion. |
+| `missing` | Discovery has a healthy host scrape but the expected job never ran or lacks a required lifecycle gauge. Inspect the publisher/collector and unit bootstrap; another host's metrics cannot satisfy this expectation. |
+
+The producer v1 contract uses fixed `instance="discovery"` identity and seven
+`homelab_iac_drift_*` gauges: last attempt, complete and publish timestamps,
+duration, outcome, notification and lock contention. Outcomes are 0 never-run,
+1 running, 2 clean, 3 drift, 4 error, 5 timeout, 6 lock contention. Notification
+states are 0 not required, 1 delivered, 2 failed, 3 not configured, 4 unknown.
+Completed clean/drift advances completion even when notification delivery fails;
+invalid/missing structured results fail execution without advancing completion.
+The 3,780-second consumer threshold conservatively includes the reviewed
+30-second begin reporter, 3,600-second main command, and five 30-second systemd
+cleanup/reporting phases. It is a detection predicate followed by the five-minute
+alert pending period, not a guaranteed exact wall-clock termination time. Change producer budgets and consumer
+thresholds together at a reviewed published revision.
+
+All rules evaluate every minute with five-minute pending periods. They require
+Discovery's current healthy `up{job="integrations/unix"}`; existing host-loss and
+scrape-down rules retain outage ownership. Empty results are OK and datasource
+errors keep prior state, using the dedicated datasource-health rules. The generic
+systemd failure rule remains intact: old healthy lifecycle gauges can survive a
+publisher failure, so suppressing that fallback would conceal the current fault.
+A generic unit warning may therefore coexist with a specific execution-health
+warning; neither duplicates the existing drift-finding notifier.
+
+**Hold merge until the S09 producer contract is published, deployed and observed.**
+The monitoring application's live Argo policy auto-syncs main with pruning and
+self-healing; merging these rules can activate them immediately. Verify all seven
+Discovery gauges and the pinned budget before rollout. No automatic retry, apply,
+new notifier, or live fault injection is part of this source change. Source tests
+do not prove firing/resolved delivery. An authorized later health-class scenario
+must retain fresh producer recovery and attributable operator receipt; missing
+series, rule removal and enrollment rollback are not recovery.
+
+Withdraw through a reviewed source revert at a published main revision, accounting
+for provisioning tombstones when retiring deployed UIDs. Preserve protected
+receipts, the existing finding notifier and host/datasource health rules; never
+roll back remote infrastructure just to recover monitoring.

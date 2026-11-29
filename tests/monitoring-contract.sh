@@ -3,6 +3,26 @@ set -euo pipefail
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
+python3 - "$root" <<'PY'
+import json, pathlib, re, sys, yaml
+rules = yaml.safe_load((pathlib.Path(sys.argv[1]) / 'platform/monitoring/files/alerting/rules.yaml').read_text())
+rule = next(rule for group in rules['groups'] for rule in group['rules'] if rule['uid'] == 'security-ssh-public-login')
+expression = next(item['model']['expr'] for item in rule['data'] if item['refId'] == 'A')
+literal = re.search(r'source_ip !~ ("(?:[^"\\]|\\.)*")', expression).group(1)
+allowlist = json.loads(literal)
+for source, allowed in [
+    ('100.107.225.13', True),
+    ('192.168.10.245', True),
+    ('192.168.10.244', False),
+    ('192.168.10.246', False),
+    ('192.168.10.2450', False),
+    ('192x168x10x245', False),
+    ('192.168.10.245.example', False),
+    ('203.0.113.245', False),
+]:
+    assert bool(re.fullmatch(allowlist, source)) == allowed, f'SSH source allowlist mismatch: {source}'
+PY
+
 for app in monitoring loki scrutiny; do
   manifest=$root/clusters/kepler/apps/$app.yaml
   test "$(yq -r '.spec.project' "$manifest")" = platform
@@ -168,3 +188,12 @@ for pairs in [[], pilot, [{'instance': 'orion', 'check': 'store'}, {'instance': 
 for pairs in [[{'instance': 'orion', 'check': 'unknown'}], [{'instance': 'bad"host', 'check': 'store'}], [{'instance': 'orion', 'check': 'store'}] * 2]:
     assert render(pairs).returncode != 0, f'invalid enrollment accepted: {pairs}'
 PY
+
+# S09B owns lifecycle health only; existing IaC drift notifications remain the finding owner.
+for uid in homelab-iac-drift-execution-health homelab-iac-drift-delivery-health homelab-iac-drift-stale homelab-iac-drift-missing; do
+  test "$(yq -r ".groups[].rules[] | select(.uid == \"$uid\") | .noDataState" "${alert_files[@]}")" = OK
+  test "$(yq -r ".groups[].rules[] | select(.uid == \"$uid\") | .execErrState" "${alert_files[@]}")" = KeepLast
+  test "$(yq -r ".groups[].rules[] | select(.uid == \"$uid\") | .for" "${alert_files[@]}")" = 5m
+  test "$(yq -r ".groups[].rules[] | select(.uid == \"$uid\") | .labels.severity" "${alert_files[@]}")" = warning
+done
+test "$(yq -r '.groups[] | select(.name == "homelab-iac-drift-health") | .rules | length' "$root/platform/monitoring/files/alerting/rules.yaml")" = 4

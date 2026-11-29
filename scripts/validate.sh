@@ -32,6 +32,8 @@ else
   echo "image ref policy: skipped (BASE_SHA unset)"
 fi
 
+uv run --project apps/home-services/ha-tts --frozen python -m unittest discover -s tests -p test_ha_tts.py
+
 python3 tests/security-release-contract.py --all
 
 for contract in \
@@ -61,11 +63,18 @@ for contract in \
   tests/litellm-contract.sh \
   tests/mcp-echo-contract.sh \
   tests/openwebui-contract.sh \
+  tests/unpoller-contract.sh \
   tests/monitoring-contract.sh \
+  tests/monitoring-dashboards.sh \
   tests/monitoring-promql.py \
   tests/grafana-alert-template_test.go \
   tests/grafana-alert-status.sh \
   tests/wazuh-contract.sh \
+  tests/wazuh-loki-alerts.sh \
+  tests/wazuh-recovery.py \
+  tests/test_wazuh_index_snapshot.py \
+  tests/test_wazuh_prestop.py \
+  tests/test_wazuh_restore.py \
   tests/runtime-secret-bootstrap.sh \
   tests/cloudflare-token-handoff.sh \
   tests/grafana-admin-rotation.sh \
