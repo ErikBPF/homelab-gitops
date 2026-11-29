@@ -54,7 +54,7 @@ WAN or the LAN is down.
 | Gateway load high for 15m | Inspect the gateway dashboard CPU/load panels and the UniFi console. A single load spike is not the signal; the rule waits 15m. |
 | Gateway memory high for 15m | Inspect memory used/installed and the console's recent events. Do not reboot the gateway as a first step. |
 | WAN interface down or rising errors | Check the WAN status, receive/transmit error counters and the ISP path. A failover WAN going offline still reduces redundancy. |
-| IPFIX collector down or receiving no flows | Check `up{job="goflow2"}` on kepler and the collector logs. The rule also fires when the WAN is up and no flows arrive. Flow-volume bursts are not alerted. |
+| IPFIX collector down | Check `up{job="goflow2"}` on kepler and the collector logs. Detection is scrape-only: a healthy collector that receives no records stays quiet until [#277](https://github.com/ErikBPF/homelab-gitops/issues/277) restores the no-flow branch. Flow-volume bursts are not alerted. |
 
 The gateway and IPFIX dashboards mark unconfirmed metric names with a `verify`
 tag. `unifi_*` depends on the unpoller Prometheus namespace. Stock goflow2

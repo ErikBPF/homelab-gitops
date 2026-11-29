@@ -143,3 +143,7 @@ file-provisioned rules; add the five UIDs to `deleteRules` before removing the
 group. Disabling `sidecar.dashboards` stops dashboard loading but does not delete
 the ConfigMap or Grafana folders. Reverting `additionalDataSources` removes the
 Wazuh datasource; remove its secret keys in the same revert.
+
+## Deferred
+
+The no-flow branch is tracked in [#277](https://github.com/ErikBPF/homelab-gitops/issues/277). It needs the exporting uplink label, which unpoller does not expose yet; the unit test keeps the two no-flow cases as silent expectations until then.
