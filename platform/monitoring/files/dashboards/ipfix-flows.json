@@ -10,6 +10,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Informational only: flow-volume bursts are not alerted on.",
       "fieldConfig": {
         "defaults": {
           "unit": "ops"
@@ -40,7 +41,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(goflow2_flow_process_nf_flowset_records_total{job=\"goflow2\",type=\"DataFlowSet\"}[$__rate_interval]))",
+          "expr": "sum(rate(goflow2_flow_process_nf_flowset_records_total{type=\"DataFlowSet\"}[$__rate_interval]))",
           "instant": true,
           "legendFormat": "records/s",
           "refId": "A"
@@ -186,7 +187,104 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Native goflow2 record counter. Use it as the exporter-level proxy until per-flow dimensions exist.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 4
+      },
+      "id": 10,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(goflow2_flow_process_nf_total[$__rate_interval]))",
+          "instant": true,
+          "legendFormat": "messages/s",
+          "refId": "A"
+        }
+      ],
+      "title": "IPFIX messages",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "verify: goflow2 export delay gauge; the red line at 120s is the ipfix-export-stale threshold. A silently stopped exporter leaves the scrape green but raises this delay.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 18,
+        "x": 6,
+        "y": 4
+      },
+      "id": 11,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(goflow2_flow_process_nf_delay_seconds)",
+          "legendFormat": "max delay",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Export delay",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Native goflow2 record counter. Use it as the exporter-level proxy until per-flow dimensions exist. Informational only: flow-volume bursts are not alerted on.",
       "fieldConfig": {
         "defaults": {
           "unit": "ops"
@@ -221,6 +319,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "verify: goflow2 decode-failure counter. An empty result means the counter has not increased in the window.",
       "fieldConfig": {
         "defaults": {
           "unit": "short"
@@ -241,8 +340,8 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (router, name) (rate(goflow2_flow_decoder_error_total{job=\"goflow2\"}[$__rate_interval]))",
-          "legendFormat": "{{router}}/{{name}}",
+          "expr": "sum(increase(goflow2_flow_decoder_error_total[$__rate_interval]))",
+          "legendFormat": "decoder errors",
           "range": true,
           "refId": "A"
         }

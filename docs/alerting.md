@@ -55,6 +55,34 @@ WAN or the LAN is down.
 | Gateway memory high for 15m | Inspect memory used/installed and the console's recent events. Do not reboot the gateway as a first step. |
 | WAN interface down or rising errors | Check the WAN status, receive/transmit error counters and the ISP path. A failover WAN going offline still reduces redundancy. |
 | IPFIX collector down | Check `up{job="goflow2"}` on kepler and the collector logs. Detection is scrape-only: a healthy collector that receives no records stays quiet until [#277](https://github.com/ErikBPF/homelab-gitops/issues/277) restores the no-flow branch. Flow-volume bursts are not alerted. |
+| IPFIX export stale | Compare `max(goflow2_flow_process_nf_delay_seconds)` with the 120s threshold. Check the exporter process on kepler and its IPFIX destination. A green scrape target does not prove that export continues. |
+| unpoller scrape target down | Check `up{job="unpoller"}` and the unpoller pod in the `monitoring` namespace. A missing series is no-data, not down. Fix the scrape path before trusting any `unifi_*` panel or rule. |
+| IPFIX decoder errors | Read `increase(goflow2_flow_decoder_error_total[15m])` per router and name, then compare the collector log around the first error. A missing counter means no decode errors in the window. |
+
+### IPFIX export stale
+
+`ipfix-export-stale` fires when the maximum export delay stays above 120s for
+15 minutes. The collector scrape can stay green while the exporter stops
+sending, so the delay gauge is the only measured signal for a silent stop.
+First check the exporter process on kepler, then its IPFIX destination and
+firewall path. Do not silence this rule while the delay remains high; the
+dashboard is refreshed from the same gauge.
+
+### unpoller scrape target down
+
+`unpoller-scrape-down` fires when `up{job="unpoller"}` reports zero for 10
+minutes. The rule is scrape-only and uses no-data for a missing series. Start
+with the unpoller pod and ServiceMonitor, then check its UniFi console
+credentials. Every `unifi_*` gateway panel and the other gateway rules depend on
+this scrape.
+
+### IPFIX decoder errors
+
+`ipfix-decoder-errors` fires when `sum(increase(goflow2_flow_decoder_error_total[15m]))`
+is above zero for 15 minutes. It reports malformed IPFIX the collector received,
+not missing flows. Compare the error labels with the exporter configuration and
+the collector log at the first error. The counter is absent while it is zero, so
+the rule treats no-data as OK.
 
 The gateway and IPFIX dashboards mark unconfirmed metric names with a `verify`
 tag. `unifi_*` depends on the unpoller Prometheus namespace. Stock goflow2

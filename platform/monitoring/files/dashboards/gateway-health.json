@@ -237,9 +237,10 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "verify: unifi_device_wan_receive_bytes_total and unifi_device_wan_transmit_bytes_total. The rate is bytes/s; multiply by 8 to plot bits/s.",
       "fieldConfig": {
         "defaults": {
-          "unit": "Bps"
+          "unit": "bps"
         },
         "overrides": []
       },
@@ -257,7 +258,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (name) (rate(unifi_device_wan_receive_bytes_total[$__rate_interval]))",
+          "expr": "sum by (name) (rate(unifi_device_wan_receive_bytes_total[$__rate_interval])) * 8",
           "legendFormat": "{{name}} rx",
           "range": true,
           "refId": "A"
@@ -268,7 +269,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (name) (rate(unifi_device_wan_transmit_bytes_total[$__rate_interval]))",
+          "expr": "sum by (name) (rate(unifi_device_wan_transmit_bytes_total[$__rate_interval])) * 8",
           "legendFormat": "{{name}} tx",
           "range": true,
           "refId": "B"
@@ -337,7 +338,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "verify: only UDM-class gateways export unifi_device_storage; read storage_reading=used and =size.",
+      "description": "verify: only UDM-class gateways export unifi_device_storage. Used and size are separate storage_reading values; do not read the raw max, which is the size reading.",
       "fieldConfig": {
         "defaults": {
           "unit": "bytes"
@@ -358,10 +359,21 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max by (name, mountpoint, storage_name, storage_reading) (unifi_device_storage)",
-          "legendFormat": "{{name}}/{{storage_name}} {{storage_reading}}",
+          "expr": "max by (name, mountpoint, storage_name) (unifi_device_storage{storage_reading=\"used\"})",
+          "legendFormat": "{{name}} {{mountpoint}} used",
           "range": true,
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (name, mountpoint, storage_name) (unifi_device_storage{storage_reading=\"size\"})",
+          "legendFormat": "{{name}} {{mountpoint}} size",
+          "range": true,
+          "refId": "B"
         }
       ],
       "title": "Storage",
