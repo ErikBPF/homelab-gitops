@@ -152,35 +152,42 @@ pod keeps the environment value it started with. Order matters:
    `kubectl -n monitoring get secret unpoller -o jsonpath='{.metadata.resourceVersion}'`
    must change. Do not print `.data`; that is the base64 key. Otherwise the
    replacement pod loads the old key again.
-2. Restart and wait: `kubectl -n monitoring rollout restart deployment/unpoller`
-   then `kubectl -n monitoring rollout status deployment/unpoller`.
-3. Confirm a scrape from the replacement pod before revoking the old key. An
-   unfiltered instant query can still return the old pod's last sample until
-   Prometheus marks it stale, and the result timestamp is the query time, so
-   compare the sample time instead:
+
+   Then record the cutoff and the current scrape identities **before** any
+   restart. Recording them afterwards can already include a replacement pod.
 
    ```bash
    PROM=https://prometheus.homelab.pastelariadev.com
    CUTOFF=$(date +%s)
    OLD=$(curl -fsS --get --data-urlencode 'query=up{job="unpoller"}' "$PROM/api/v1/query" \
-     | jq -r '[.data.result[].metric.instance] | join(",")')
+     | jq -r '[.data.result[].metric | (.pod // .instance)] | join(",")')
+   ```
+
+2. Restart exactly once and wait:
+
+   ```bash
    kubectl -n monitoring rollout restart deployment/unpoller
    kubectl -n monitoring rollout status deployment/unpoller
+   ```
+
+3. Confirm a scrape from the replacement pod before revoking the old key:
+
+   ```bash
    curl -fsS --get --data-urlencode 'query=timestamp(unifi_device_uptime_seconds{job="unpoller"})' \
      "$PROM/api/v1/query" \
      | jq -e --argjson t "$CUTOFF" --arg old "$OLD" '
          ($old | split(",")) as $prev
          | [ .data.result[]
              | select((.value[1] | tonumber) > $t)
-             | .metric.instance as $i
+             | (.metric.pod // .metric.instance) as $i
              | select(($prev | index($i)) == null) ]
          | length > 0'
    ```
 
    The old pod can still be scraped while the rollout finishes, so require a
-   sample newer than the cutoff **and** from an instance that did not exist
-   before the restart. Only that proves the replacement pod polls with the
-   new key.
+   sample newer than the cutoff **and** from a pod (or instance) that did not
+   exist before the restart. Only that proves the replacement pod polls with
+   the new key.
 
 Rollout status alone does not prove the controller accepted the new key.
 
