@@ -11,8 +11,8 @@ The monitoring Application now provisions Grafana dashboards through the
 dashboard sidecar. Two generated dashboards cover UniFi gateway health and
 goflow2 IPFIX collector health. A Grafana OpenSearch datasource with uid
 `wazuh` points at the Wazuh indexer over HTTPS. A new `gateway-health` alert
-group adds five rules for gateway reachability, load, memory, WAN state and
-IPFIX flow loss.
+group adds five rules for gateway reachability, load, memory, WAN link state
+and IPFIX collector scrape health.
 
 ## Changed files
 
@@ -72,13 +72,7 @@ gateway-wan-degraded (5m):
 min by (name) (unifi_device_wan_speed_bps) == bool 0
 
 ipfix-collector-down (10m):
-(max by (job) (up{job="goflow2"}) < bool 1 or absent(up{job="goflow2"}))
-or (
-  (absent(goflow2_flow_process_nf_total{job="goflow2"})
-  or (sum(rate(goflow2_flow_process_nf_total{job="goflow2"}[5m])) == bool 0))
-  and on() (max by (job) (up{job="goflow2"}) == 1)
-  and on() (max(unifi_device_uptime_seconds) > 0)
-)
+absent(up{job="goflow2"} == 1)
 ```
 
 `bash tests/monitoring-dashboards.sh` prints
@@ -91,9 +85,10 @@ found`). `tests/monitoring-contract.sh` and `tests/monitoring-promql.py` pass
 under `nix shell nixpkgs#prometheus.cli` with PyYAML on `PYTHONPATH`.
 
 Limits: rendering is not proof that Grafana reaches the Wazuh datasource or
-that unpoller/goflow2 produce these series. The blackbox exporter must restart
-to load the new `https_insecure` module; this slice adds no reloader or
-checksum annotation.
+that unpoller/goflow2 produce these series. Blackbox modules live in
+`files/blackbox.yml` and the Deployment carries a checksum annotation, so a
+module change rolls the exporter. The IPFIX rule detects scrape health only;
+flow loss is deferred to #277.
 
 ## Unverified metric names
 
