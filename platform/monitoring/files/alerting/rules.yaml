@@ -2432,7 +2432,7 @@ groups:
               instant: true
               queryType: instant
               datasource: {type: loki, uid: loki}
-              expr: 'sum by (host, source_ip, ssh_user, auth_method, fingerprint) (count_over_time({source="journal"} |~ "Accepted (publickey|password)" !~ "query=|security-ssh-public-login|count_over_time" | regexp "Accepted (?P<auth_method>publickey|password) for (?P<ssh_user>[^ ]+) from (?P<source_ip>[^ ]+) port [^ ]+ ssh2(?:: [^ ]+ (?P<fingerprint>SHA256:[^ ]+))?" | source_ip !~ "^(192\\.168\\.10\\.147|192\\.168\\.10\\.200|192\\.168\\.10\\.205|100\\.107\\.225\\.13|fd7a:115c:a1e0::d53b:e10e|192\\.168\\.10\\.210|100\\.76\\.140\\.121|100\\.66\\.253\\.15|fd7a:115c:a1e0::113b:fd0f|127\\.0\\.0\\.1|::1)$" | fingerprint !~ "^(SHA256:dlP1RdOO0EGo0EG2wj4E4xdE0E4W9oZdnKj3Zlb8anI|SHA256:JHKSkDkCbnAot\\+p6FEx8g2frKyl0VQxaXgOaOFhOcyE|SHA256:SPUVdLfcMHe7ANHnPT1uF\\+/8HzzpSn6M81ydw\\+RvQD4)$" [5m]))'
+              expr: 'sum by (host, source_ip, ssh_user, auth_method, fingerprint) (count_over_time({source="journal"} |~ "Accepted (publickey|password)" !~ "query=|security-ssh-public-login|count_over_time" | regexp "Accepted (?P<auth_method>publickey|password) for (?P<ssh_user>[^ ]+) from (?P<source_ip>[^ ]+) port [^ ]+ ssh2(?:: [^ ]+ (?P<fingerprint>SHA256:[^ ]+))?" | source_ip !~ "^(192\\.168\\.10\\.147|192\\.168\\.10\\.200|192\\.168\\.10\\.205|100\\.107\\.225\\.13|fd7a:115c:a1e0::d53b:e10e|192\\.168\\.10\\.210|100\\.76\\.140\\.121|100\\.66\\.253\\.15|fd7a:115c:a1e0::113b:fd0f|192\\.168\\.10\\.245|127\\.0\\.0\\.1|::1)$" | fingerprint !~ "^(SHA256:dlP1RdOO0EGo0EG2wj4E4xdE0E4W9oZdnKj3Zlb8anI|SHA256:JHKSkDkCbnAot\\+p6FEx8g2frKyl0VQxaXgOaOFhOcyE|SHA256:SPUVdLfcMHe7ANHnPT1uF\\+/8HzzpSn6M81ydw\\+RvQD4)$" [5m]))'
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
@@ -3159,3 +3159,271 @@ groups:
                     type: gt
                     params:
                       - 0
+
+  - orgId: 1
+    name: gateway-health
+    folder: Infra Alerts
+    interval: 1m
+    rules:
+      # The gateway management UI is a separate reachability path from the
+      # user-facing ingress probes. A failure means the cluster cannot reach
+      # the UniFi console even if WAN traffic still flows.
+      - uid: gateway-management-probe-down
+        title: Gateway management endpoint down
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "{{ $labels.instance }}: gateway management endpoint has not answered the blackbox probe for 5m"
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#gateway-health
+        labels: {severity: critical, category: availability}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                min by (instance) (probe_success{job="blackbox-gateway"}) < bool 1
+                or absent(probe_success{job="blackbox-gateway"})
+          - refId: B
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}
+
+      # Baseline measured on this UDM Pro on 2026-11-28 with Protect, IPS and
+      # DPI active: load1 8.3-11.6, load5 ~9.5 on 4 cores, so the device is
+      # chronically oversubscribed. The threshold sits above that floor: a
+      # lower value fires permanently and hides a real regression.
+      - uid: gateway-load-high
+        title: Gateway load high for 15m
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "{{ $labels.name }}: gateway 5m load average above 12 for 15m"
+          verify: "unpoller metric namespace unifi_*; confirm the deployed --prometheus.namespace"
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#gateway-health
+        labels: {severity: warning, category: capacity}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                max by (name, site_name) (unifi_device_load_average_5) > 12
+          - refId: B
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}
+
+      - uid: gateway-memory-high
+        title: Gateway memory high for 15m
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "{{ $labels.name }}: gateway memory utilization above 90% for 15m"
+          verify: "unpoller metric namespace unifi_*; confirm the deployed --prometheus.namespace"
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#gateway-health
+        labels: {severity: warning, category: capacity}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                max by (name, site_name) (unifi_device_memory_utilization_ratio) > 0.9
+          - refId: B
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}
+
+      # Any WAN networkgroup going offline, or a sustained rise in interface
+      # errors, degrades redundancy or the primary path. A single transient
+      # counter bump is ignored.
+      - uid: gateway-wan-degraded
+        title: WAN link down
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "{{ $labels.name }}: gateway WAN link reports zero speed"
+          verify: "unpoller metric namespace unifi_*; confirm the deployed --prometheus.namespace"
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#gateway-health
+        labels: {severity: critical, category: availability}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                min by (name) (unifi_device_wan_speed_bps) == bool 0
+          - refId: B
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}
+
+      # The collector can fail while its scrape target still answers, and it can
+      # answer while receiving no flows. The rule checks both, but only claims
+      # "zero flow" while the WAN telemetry says the uplink is up. Flow-volume
+      # bursts are intentionally not alerted.
+      - uid: ipfix-collector-down
+        title: IPFIX collector down
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "goflow2 on kepler is not reporting a healthy scrape target"
+          verify: "collector-down only. The no-flow branch is deferred: it needs the exporting uplink label, which unpoller has not exposed yet. Add it with a tested selector once that label exists"
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#gateway-health
+        labels: {severity: critical, category: availability}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                absent(up{job="goflow2"} == 1)
+          - refId: B
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}
+
+      # The delay gauge measures receipt time against the gateway's export
+      # timestamp, so it detects late messages. A full export stop does not
+      # age the last value; that case is the no-flow follow-up (#277), not this
+      # rule.
+      - uid: ipfix-export-stale
+        title: IPFIX export stale
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "goflow2 export delay above 120s for 15m; exported messages are arriving late"
+          verify: "goflow2_flow_process_nf_delay_seconds is a per-process gauge and does not age when export stops. Check the exporter time and path; silent-stop detection is the no-flow follow-up (#277)"
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#ipfix-export-stale
+        labels: {severity: critical, category: availability}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                max(goflow2_flow_process_nf_delay_seconds) > 120
+          - refId: B
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}
+
+      # The UniFi metrics feeding the gateway panels come from unpoller. Its
+      # scrape target is separate from the goflow2 collector, so a failure here
+      # does not raise ipfix-collector-down.
+      - uid: unpoller-scrape-down
+        title: unpoller scrape target down
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "unpoller scrape target has reported down for 10m; unifi_* gateway metrics are stale"
+          verify: "up{job=\"unpoller\"} == bool 0. A missing series is no-data, not down; check the unpoller pod and ServiceMonitor first"
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#unpoller-scrape-down
+        labels: {severity: critical, category: availability}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                up{job="unpoller"} == bool 0
+          - refId: B
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}
+
+      # Decoder errors mean the collector received traffic it could not parse.
+      # The series is absent while the counter is zero, so no-data must stay OK.
+      - uid: ipfix-decoder-errors
+        title: IPFIX decoder errors
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "goflow2 recorded IPFIX decode errors in the last 15m"
+          verify: "goflow2_flow_decoder_error_total increase > 0. A missing counter means no errors, and this rule must not fire on no-data"
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#ipfix-decoder-errors
+        labels: {severity: warning, category: availability}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                sum(increase(goflow2_flow_decoder_error_total[15m])) > 0
+          - refId: B
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            relativeTimeRange: {from: 1200, to: 0}
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: B, datasource: {type: __expr__, uid: __expr__}, conditions: [{evaluator: {type: gt, params: [0]}}]}

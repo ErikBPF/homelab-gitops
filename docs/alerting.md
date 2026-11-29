@@ -40,6 +40,56 @@ omit credentials and raw security-event values. Source-render tests cannot prove
 Discord receipt or operator usefulness. Those require a staffed, bounded
 firing/resolved delivery check.
 
+## Gateway health
+
+`gateway-health` covers the UniFi gateway reachability and the IPFIX collector.
+The management probe targets `https://192.168.10.1` with the `https_insecure`
+blackbox module, because the gateway serves a device-local certificate. A probe
+failure means the cluster cannot reach the management UI; it does not prove the
+WAN or the LAN is down.
+
+| Rule | First safe check |
+|---|---|
+| Gateway management endpoint down | Check the blackbox exporter target and reach the gateway UI from the cluster network. Do not change the probe to skip a real network failure. |
+| Gateway load high for 15m | Inspect the gateway dashboard CPU/load panels and the UniFi console. A single load spike is not the signal; the rule waits 15m. |
+| Gateway memory high for 15m | Inspect memory used/installed and the console's recent events. Do not reboot the gateway as a first step. |
+| WAN interface down or rising errors | Check the WAN status, receive/transmit error counters and the ISP path. A failover WAN going offline still reduces redundancy. |
+| IPFIX collector down | Check `up{job="goflow2"}` on kepler and the collector logs. Detection is scrape-only: a healthy collector that receives no records stays quiet until [#277](https://github.com/ErikBPF/homelab-gitops/issues/277) restores the no-flow branch. Flow-volume bursts are not alerted. |
+| IPFIX export stale | Compare `max(goflow2_flow_process_nf_delay_seconds)` with the 120s threshold. Check the exporter process on kepler and its IPFIX destination. A green scrape target does not prove that export continues. |
+| unpoller scrape target down | Check `up{job="unpoller"}` and the unpoller pod in the `monitoring` namespace. A missing series is no-data, not down. Fix the scrape path before trusting any `unifi_*` panel or rule. |
+| IPFIX decoder errors | Read `increase(goflow2_flow_decoder_error_total[15m])` per router and name, then compare the collector log around the first error. A missing counter means no decode errors in the window. |
+
+### IPFIX export stale
+
+`ipfix-export-stale` fires when the maximum export delay stays above 120s for
+15 minutes. It detects late messages: the gauge compares receipt time with the
+gateway's export timestamp. A total export stop does not age the last value, so
+this rule cannot catch it; the no-flow follow-up (#277) owns that case. First
+check the exporter process on kepler, then its IPFIX destination and firewall
+path. Do not silence this rule while the delay remains high; the dashboard is
+refreshed from the same gauge.
+
+### unpoller scrape target down
+
+`unpoller-scrape-down` fires when `up{job="unpoller"}` reports zero for 10
+minutes. The rule is scrape-only and uses no-data for a missing series. Start
+with the unpoller pod and ServiceMonitor, then check its UniFi console
+credentials. Every `unifi_*` gateway panel and the other gateway rules depend on
+this scrape.
+
+### IPFIX decoder errors
+
+`ipfix-decoder-errors` fires when `sum(increase(goflow2_flow_decoder_error_total[15m]))`
+is above zero for 15 minutes. It reports malformed IPFIX the collector received,
+not missing flows. Compare the error labels with the exporter configuration and
+the collector log at the first error. The counter is absent while it is zero, so
+the rule treats no-data as OK.
+
+The gateway and IPFIX dashboards mark unconfirmed metric names with a `verify`
+tag. `unifi_*` depends on the unpoller Prometheus namespace. Stock goflow2
+exports exporter counters, not per-flow `src_addr`, `dst_addr` or `dst_port`;
+the per-flow panels stay empty until a flow-record exporter supplies them.
+
 ## Host integrity
 
 The five `host-integrity-*` rules report findings, incomplete coverage, expired

@@ -1,0 +1,121 @@
+rule_files: [@RULE_FILE@]
+evaluation_interval: 1m
+tests:
+  # No series at all: the scrape-only collector rule still fires because a
+  # missing goflow2 target is the failure it exists to catch. The other three
+  # rules must stay quiet: a missing series is no-data, not a fault.
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ipfix-collector-down
+        exp_alerts:
+          - exp_labels: {}
+      - eval_time: 20m
+        alertname: ipfix-export-stale
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: unpoller-scrape-down
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ipfix-decoder-errors
+        exp_alerts: []
+
+  # Collector scrape target down.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="goflow2"}'
+        values: '0x16'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: ipfix-collector-down
+        exp_alerts:
+          - exp_labels: {}
+
+  # Healthy collector must not fire for absent, flat or increasing flow
+  # counters: the rule is scrape-only until the no-flow follow-up lands.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="goflow2"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ipfix-collector-down
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="goflow2"}'
+        values: '1x30'
+      - series: 'goflow2_flow_process_nf_total{version="10"}'
+        values: '1000x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ipfix-collector-down
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'up{job="goflow2"}'
+        values: '1x30'
+      - series: 'goflow2_flow_process_nf_total{version="10"}'
+        values: '1000+10x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ipfix-collector-down
+        exp_alerts: []
+
+  # Export delay above 120s fires after 15m; below threshold stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'goflow2_flow_process_nf_delay_seconds'
+        values: '200x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ipfix-export-stale
+        exp_alerts:
+          - exp_labels: {}
+  - interval: 1m
+    input_series:
+      - series: 'goflow2_flow_process_nf_delay_seconds'
+        values: '100x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ipfix-export-stale
+        exp_alerts: []
+
+  # unpoller target down fires; a healthy target stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="unpoller"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: unpoller-scrape-down
+        exp_alerts:
+          - exp_labels: {job: unpoller}
+  - interval: 1m
+    input_series:
+      - series: 'up{job="unpoller"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: unpoller-scrape-down
+        exp_alerts: []
+
+  # A growing decoder-error counter fires; a flat counter has no increase.
+  - interval: 1m
+    input_series:
+      - series: 'goflow2_flow_decoder_error_total'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ipfix-decoder-errors
+        exp_alerts:
+          - exp_labels: {}
+  - interval: 1m
+    input_series:
+      - series: 'goflow2_flow_decoder_error_total'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ipfix-decoder-errors
+        exp_alerts: []
