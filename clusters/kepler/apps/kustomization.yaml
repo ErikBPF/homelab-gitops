@@ -13,6 +13,7 @@ resources:
   - csi-driver-nfs.yaml
   - keda.yaml
   - traefik.yaml
+  - ha-tts.yaml
   - karakeep.yaml
   - langfuse.yaml
   - loki.yaml

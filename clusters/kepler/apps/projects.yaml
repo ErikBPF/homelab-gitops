@@ -121,6 +121,7 @@ spec:
     - ssh://git@ssh.github.com:443/ErikBPF/homelab-gitops.git
   destinations:
     - {server: https://kubernetes.default.svc, namespace: changedetection}
+    - {server: https://kubernetes.default.svc, namespace: ha-tts}
     - {server: https://kubernetes.default.svc, namespace: immich}
     - {server: https://kubernetes.default.svc, namespace: karakeep}
   namespaceResourceWhitelist:

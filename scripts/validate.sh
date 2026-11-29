@@ -32,6 +32,8 @@ else
   echo "image ref policy: skipped (BASE_SHA unset)"
 fi
 
+uv run --project apps/home-services/ha-tts --frozen python -m unittest discover -s tests -p test_ha_tts.py
+
 python3 tests/security-release-contract.py --all
 
 for contract in \

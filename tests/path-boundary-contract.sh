@@ -41,7 +41,7 @@ for name in ('authentik', 'monitoring'):
 PYTEST
 
 test "$(yq -r 'select(.metadata.name == "homelab") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "cognee,langfuse,litellm,mcp-echo,openwebui"
-test "$(yq -r 'select(.metadata.name == "home-services") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "changedetection,immich,karakeep"
+test "$(yq -r 'select(.metadata.name == "home-services") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "changedetection,ha-tts,immich,karakeep"
 
 if grep -R -l '^kind: Namespace$' "$root/apps/homelab" "$root/apps/home-services"; then
   echo 'lane applications must not own cluster-scoped namespaces' >&2
