@@ -97,18 +97,29 @@ done | sed '/^$/d' | sort -u)
 
 # Gateway alert group contract.
 gateway=platform/monitoring/files/alerting/rules.yaml
-test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules | length' "$gateway")" = 5
-for uid in gateway-management-probe-down gateway-load-high gateway-memory-high gateway-wan-degraded ipfix-collector-down; do
+test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules | length' "$gateway")" = 8
+for uid in gateway-management-probe-down gateway-load-high gateway-memory-high gateway-wan-degraded ipfix-collector-down ipfix-export-stale unpoller-scrape-down ipfix-decoder-errors; do
   yq -e ".groups[] | select(.name == \"gateway-health\") | .rules[] | select(.uid == \"$uid\") | .annotations.runbook_url" "$gateway" >/dev/null
   yq -e ".groups[] | select(.name == \"gateway-health\") | .rules[] | select(.uid == \"$uid\") | .annotations.summary" "$gateway" >/dev/null
   yq -e ".groups[] | select(.name == \"gateway-health\") | .rules[] | select(.uid == \"$uid\") | .labels.severity" "$gateway" >/dev/null
   test "$(yq -r ".groups[] | select(.name == \"gateway-health\") | .rules[] | select(.uid == \"$uid\") | .condition" "$gateway")" = C
   test "$(yq -r ".groups[] | select(.name == \"gateway-health\") | .rules[] | select(.uid == \"$uid\") | .data | map(.refId) | join(\"\")" "$gateway")" = ABC
+  test "$(yq -r ".groups[] | select(.name == \"gateway-health\") | .rules[] | select(.uid == \"$uid\") | .noDataState" "$gateway")" = OK
+  test "$(yq -r ".groups[] | select(.name == \"gateway-health\") | .rules[] | select(.uid == \"$uid\") | .execErrState" "$gateway")" = KeepLast
 done
 grep -Fq 'probe_success{job="blackbox-gateway"}' "$gateway"
 grep -Fq 'unifi_device_load_average_5' "$gateway"
 grep -Fq 'unifi_device_memory_utilization_ratio' "$gateway"
 grep -Fq 'unifi_device_wan_speed_bps' "$gateway"
+grep -Fq 'max(goflow2_flow_process_nf_delay_seconds) > 120' "$gateway"
+grep -Fq 'up{job="unpoller"} == bool 0' "$gateway"
+grep -Fq 'sum(increase(goflow2_flow_decoder_error_total[15m])) > 0' "$gateway"
+test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-export-stale") | .for' "$gateway")" = 15m
+test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-export-stale") | .labels.severity' "$gateway")" = critical
+test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "unpoller-scrape-down") | .for' "$gateway")" = 10m
+test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "unpoller-scrape-down") | .labels.severity' "$gateway")" = critical
+test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-decoder-errors") | .for' "$gateway")" = 15m
+test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-decoder-errors") | .labels.severity' "$gateway")" = warning
 # The no-flow branch is deferred until unpoller exposes the uplink label, so
 # the rule must not reference a WAN metric, and the deferral must be recorded.
 test "$(yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-collector-down") | .data[0].model.expr' "$gateway" | grep -c 'unifi_device_wan_speed_bps')" -eq 0
@@ -119,6 +130,26 @@ test -f platform/monitoring/files/blackbox.yml
 # Envelope bytes per decoded record, not per message.
 jq -e '.panels[] | select(.title == "Envelope bytes per record") | .targets[0].expr | contains("flowset_records_total")' platform/monitoring/files/dashboards/ipfix-flows.json >/dev/null
 jq -e '.panels[] | select(.title == "Flow rate") | .targets[0].expr | contains("flowset_records_total")' platform/monitoring/files/dashboards/ipfix-flows.json >/dev/null
+# The four IPFIX panels the gateway review asked for.
+flows=platform/monitoring/files/dashboards/ipfix-flows.json
+jq -e '.panels[] | select(.title == "Flow rate") | .targets[0].expr == "sum(rate(goflow2_flow_process_nf_flowset_records_total{type=\"DataFlowSet\"}[$__rate_interval]))"' "$flows" >/dev/null
+jq -e '.panels[] | select(.title == "IPFIX messages") | .targets[0].expr == "sum(rate(goflow2_flow_process_nf_total[$__rate_interval]))"' "$flows" >/dev/null
+jq -e '.panels[] | select(.title == "Export delay") | .targets[0].expr == "max(goflow2_flow_process_nf_delay_seconds)"' "$flows" >/dev/null
+jq -e '.panels[] | select(.title == "Export delay") | any(.fieldConfig.defaults.thresholds.steps[]; .value == 120)' "$flows" >/dev/null
+jq -e '.panels[] | select(.title == "Decoder errors") | .targets[0].expr == "sum(increase(goflow2_flow_decoder_error_total[$__rate_interval]))"' "$flows" >/dev/null
+jq -e '.panels[] | select(.title == "Flow rate") | .description | test("not alerted")' "$flows" >/dev/null
+# WAN throughput shows both directions in bits/s; storage separates used/size.
+health=platform/monitoring/files/dashboards/gateway-health.json
+jq -e '.panels[] | select(.id == 6) | .fieldConfig.defaults.unit == "bps"' "$health" >/dev/null
+jq -e '.panels[] | select(.id == 6) | [.targets[].expr] | any(test("wan_receive_bytes_total.*\\* 8"))' "$health" >/dev/null
+jq -e '.panels[] | select(.id == 6) | [.targets[].expr] | any(test("wan_transmit_bytes_total.*\\* 8"))' "$health" >/dev/null
+jq -e '.panels[] | select(.id == 9) | [.targets[].expr] | any(contains("storage_reading=\"used\""))' "$health" >/dev/null
+jq -e '.panels[] | select(.id == 9) | [.targets[].expr] | any(contains("storage_reading=\"size\""))' "$health" >/dev/null
+# The raw storage max mixes the size reading into the used reading.
+if jq -e '.panels[] | select(.id == 9) | [.targets[].expr] | any(test("unifi_device_storage\\}"))' "$health" >/dev/null; then
+  echo "storage panel must filter storage_reading, not read the raw max" >&2
+  exit 1
+fi
 grep -Fq 'absent(up{job="goflow2"} == 1)' "$gateway"
 # unpoller 2.34.0 exposes no wan status or error counters, and no per-interface
 # rate gauges. These names must not reappear; the inventory in
@@ -137,14 +168,27 @@ if grep -Eiq 'flow.*burst|burst.*flow' "$gateway"; then
   exit 1
 fi
 
-# Evaluate the IPFIX alert against the four states the reviewer named. promtool
-# is installed in CI by validate.sh; locally use nix shell nixpkgs#prometheus.cli.
+# Evaluate the gateway alerts against fire, no-fire and no-data. promtool is
+# installed in CI by validate.sh; locally use nix shell nixpkgs#prometheus.cli.
 if command -v promtool >/dev/null; then
   (
   tmprule=$(mktemp); tmptest=$(mktemp)
   trap 'rm -f "$tmprule" "$tmptest"' EXIT
-  { echo "groups:"; echo "  - name: g"; echo "    rules:"; echo "      - alert: ipfix-collector-down"; echo "        expr: |";
-    { echo "          ("; yq -r '.groups[] | select(.name == "gateway-health") | .rules[] | select(.uid == "ipfix-collector-down") | .data[0].model.expr' "$gateway" | sed 's/^/          /'; echo "          ) > 0"; }; } >"$tmprule"
+  {
+    echo "groups:"
+    echo "  - name: g"
+    echo "    rules:"
+    for spec in ipfix-collector-down:10m ipfix-export-stale:15m \
+      unpoller-scrape-down:10m ipfix-decoder-errors:15m; do
+      uid=${spec%:*}; hold=${spec#*:}
+      echo "      - alert: $uid"
+      echo "        for: $hold"
+      echo "        expr: |"
+      echo "          ("
+      yq -r ".groups[] | select(.name == \"gateway-health\") | .rules[] | select(.uid == \"$uid\") | .data[0].model.expr" "$gateway" | sed 's/^/          /'
+      echo "          ) > 0"
+    done
+  } >"$tmprule"
   sed "s|@RULE_FILE@|$tmprule|" tests/gateway-ipfix-alert.promtooltest.yaml >"$tmptest"
   promtool test rules "$tmptest" >/dev/null
   )
