@@ -9,6 +9,7 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 COMPONENTS = (
     "apps/home-services/changedetection",
+    "apps/home-services/ha-tts",
     "apps/home-services/immich",
     "apps/home-services/karakeep",
     "apps/homelab/langfuse",

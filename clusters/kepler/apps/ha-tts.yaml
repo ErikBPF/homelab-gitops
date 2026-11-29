@@ -1,0 +1,13 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ha-tts
+  namespace: argocd
+  annotations: {argocd.argoproj.io/sync-wave: "11"}
+spec:
+  project: home-services
+  source:
+    repoURL: ssh://git@ssh.github.com:443/ErikBPF/homelab-gitops.git
+    targetRevision: main
+    path: apps/home-services/ha-tts
+  destination: {server: https://kubernetes.default.svc, namespace: ha-tts}
