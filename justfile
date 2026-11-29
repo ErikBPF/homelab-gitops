@@ -55,11 +55,6 @@ status:
 grafana-alert-status:
     scripts/grafana-alert-status.sh
 
-# One-time migration: copy current Helm runtime values into Vault without output.
-# Reads an OpenBao operator token from stdin.
-capture-airflow-runtime-to-vault:
-    scripts/capture-airflow-runtime-to-vault.sh
-
 # Recreate first-wave workload values and Wazuh certificates in Vault.
 # Reads an OpenBao operator token from stdin; preserves only shared webhooks.
 bootstrap-runtime-secrets:
@@ -129,3 +124,7 @@ backup-authentik:
 # Check an offsite-retrieved bundle in an isolated PostgreSQL/AuthentiK pod.
 restore-drill-authentik bundle:
     bash scripts/authentik-restore-drill.sh {{quote(bundle)}}
+
+# Explicit isolated local restore; requires a private retrieved bundle, no live API.
+wazuh-restore-drill bundle:
+    python3 scripts/wazuh-restore-drill.py {{quote(bundle)}}

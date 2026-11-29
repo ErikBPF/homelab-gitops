@@ -11,7 +11,7 @@ for lane in platform homelab home-services; do
 done
 
 test "$(yq -rN 'select(.metadata.name == "vault-platform") | .spec.conditions[0].namespaceRegexes | join(",")' "$manifest" | sed '/^$/d')" = '^(argocd|authentik|cert-manager|clickhouse-operator|external-secrets|keda|kube-system|monitoring|traefik|wazuh)$'
-test "$(yq -rN 'select(.metadata.name == "vault-homelab") | .spec.conditions[0].namespaceRegexes | join(",")' "$manifest" | sed '/^$/d')" = '^(airflow|cognee|langfuse|litellm|openwebui)$'
-test "$(yq -rN 'select(.metadata.name == "vault-home-services") | .spec.conditions[0].namespaceRegexes | join(",")' "$manifest" | sed '/^$/d')" = '^(changedetection|immich|karakeep)$'
+test "$(yq -rN 'select(.metadata.name == "vault-homelab") | .spec.conditions[0].namespaceRegexes | join(",")' "$manifest" | sed '/^$/d')" = '^(cognee|langfuse|litellm|openwebui)$'
+test "$(yq -rN 'select(.metadata.name == "vault-home-services") | .spec.conditions[0].namespaceRegexes | join(",")' "$manifest" | sed '/^$/d')" = '^(changedetection|ha-tts|immich|karakeep)$'
 
 grep -Fq 'roleId: "61e40e0b-a0ca-dfc7-5bf1-507c74e9f08c"' "$manifest"

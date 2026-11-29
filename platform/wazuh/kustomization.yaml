@@ -3,12 +3,18 @@ kind: Kustomization
 namespace: wazuh
 generatorOptions: {disableNameSuffixHash: true}
 configMapGenerator:
+  - name: wazuh-snapshot-script
+    files: [index-snapshot.py=recovery/index-snapshot.py]
+  - name: wazuh-recovery-hook
+    files: [manager-prestop.py=recovery/manager-prestop.py]
   - name: indexer-conf
-    files: [opensearch.yml=upstream/indexer_stack/wazuh-indexer/indexer_conf/opensearch.yml]
+    files: [opensearch.yml=config/opensearch.yml]
   - name: wazuh-conf
     files:
       - master.conf=upstream/wazuh_managers/wazuh_conf/master.conf
       - worker.conf=config/worker.conf
+  - name: wazuh-alerts-alloy
+    files: [config.alloy=config/alloy-alerts.alloy]
   - name: dashboard-conf
     files: [opensearch_dashboards.yml=upstream/indexer_stack/wazuh-dashboard/dashboard_conf/opensearch_dashboards.yml]
 resources:
@@ -25,5 +31,10 @@ resources:
   - externalsecrets.yaml
   - exposure.yaml
   - networkpolicy.yaml
+  # Recovery capture and backup coordination are gated until the Vault key
+  # platform/wazuh/snapshot and a dedicated OpenSearch snapshot role exist and a
+  # restore is proven. Re-add recovery-rbac.yaml and recovery-producer.yaml only
+  # after that proof; the CronJob stays suspend: true until then.
 patches:
   - path: patches.yaml
+  - path: recovery-patches.yaml
