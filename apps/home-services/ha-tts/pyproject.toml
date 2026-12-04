@@ -2,4 +2,4 @@
 name = "ha-tts"
 version = "0.1.0"
 requires-python = ">=3.13,<3.14"
-dependencies = ["aiohttp>=3.11,<4", "edge-tts==7.3.1"]
+dependencies = ["aiohttp>=3.11,<4", "edge-tts==7.4.2"]
