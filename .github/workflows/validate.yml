@@ -23,7 +23,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Helm 4.3.3 rejects the external $ref in bjw-s common values.schema.json
+      # ("external schema $ref resolution is not supported"). Pin until upstream
+      # supports it; bump after checking immich and other bjw-s consumers.
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+        with:
+          version: v4.3.2
 
       - name: Install kubeconform
         env:
