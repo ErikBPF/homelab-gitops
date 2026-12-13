@@ -15,7 +15,7 @@ grep -Fq "priorityClassName: $class" platform/keda/values.yaml
 for chart in argocd platform/traefik platform/keda; do
   manifest=$(mktemp)
   if ! helm template hardening "$chart" > "$manifest" 2>/dev/null; then
-    helm dependency build "$chart" >/dev/null
+    helm dependency update "$chart" >/dev/null
     helm template hardening "$chart" > "$manifest"
   fi
   test "$(grep -Ec '^kind: (Deployment|StatefulSet|Job)$' "$manifest")" \

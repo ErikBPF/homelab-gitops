@@ -22,7 +22,7 @@ fi
 
 # Build in isolation: never leave Chart.lock or downloaded charts in the worktree.
 cp -R "$app" "$work/openwebui"
-helm dependency build "$work/openwebui" >/dev/null
+helm dependency update "$work/openwebui" >/dev/null
 helm template openwebui "$work/openwebui" --namespace openwebui >"$render"
 python3 "$root/scripts/check-first-wave-resources.py" "$render"
 python3 - "$render" <<'PY'

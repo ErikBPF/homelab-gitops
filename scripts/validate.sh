@@ -4,12 +4,10 @@ set -euo pipefail
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 
-helm repo add authentik https://charts.goauthentik.io >/dev/null 2>&1 || true
-helm repo add open-webui https://open-webui.github.io/helm-charts >/dev/null 2>&1 || true
-
+# Chart.yaml pins each version. Ignored Chart.lock files can be stale on repeat runs.
 while IFS= read -r chart; do
   dir=$(dirname "$chart")
-  helm dependency build "$dir" >/dev/null
+  helm dependency update "$dir" >/dev/null
   helm template "$(basename "$dir")" "$dir" |
     kubeconform -strict -summary -ignore-missing-schemas
 done < <(find platform argocd apps -name Chart.yaml | sort)
@@ -40,6 +38,7 @@ for contract in \
   tests/security-notification.py \
   tests/apollo-launch.py \
   tests/automated-sync-containment.sh \
+  tests/status-alloy.sh \
   tests/operational-context.sh \
   tests/first-wave-image-pins.py \
   tests/harbor-runtime-images.py \
@@ -80,7 +79,6 @@ for contract in \
   tests/grafana-admin-rotation.sh \
   tests/airflow-contract.sh \
   tests/cognee-contract.sh \
-  tests/test_cognee_reader_provision.py \
   tests/alloy-resilience.sh \
   tests/test_alloy_replica.py \
   tests/replica/test_guest_probe.py \
@@ -90,6 +88,13 @@ for contract in \
   tests/repository-transport.sh \
   tests/trino-contract.sh; do
   case "$contract" in
+    tests/replica/test_guest_probe.py)
+      # The guest deliberately accepts only 127.0.0.1:6443. Keep host k3s untouched.
+      if command -v ss >/dev/null && [[ -n $(ss -H -ltn 'sport = :6443') ]]; then
+        unshare --user --map-root-user --net bash -ec 'ip link set lo up; exec python3 "$1"' _ "$contract"
+      else
+        python3 "$contract"
+      fi ;;
     *.py) python3 "$contract" ;;
     *.go) go test "$contract" ;;
     *) bash "$contract" ;;

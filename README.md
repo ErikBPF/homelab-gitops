@@ -20,8 +20,7 @@ See the implemented record:
   in-cluster telemetry collectors. Disjoint objects — no controller fights.
 - **Argo CD is bootstrapped once** by `just bootstrap` (helm install +
   `kubectl apply` the root app-of-apps), then pulls everything from this repo,
-  including its own chart ("Argo manages Argo"). Root and child applications
-  stay manual while `main` is unprotected.
+  including its own chart ("Argo manages Argo").
 
 ## Layout
 
@@ -60,6 +59,16 @@ bounded node-comparison evidence and held placement workaround.
 See [Wazuh recovery preparation](docs/wazuh-recovery-plan.md) for the accepted
 retention/backup policy, existing destination, and unresolved activation gates.
 
+## Local validation
+
+Run `BASE_SHA=origin/main just test` on a branch after fetching main. The base
+enables image policy checks for changed components. Without it, `just test`
+skips that check. Use Helm 4.3.2 and the tools pinned in the
+[validation workflow](.github/workflows/validate.yml). Validation downloads
+dependencies and renders charts locally. On Linux hosts already listening on
+port 6443, the replica test uses `ss`, `unshare` and `ip` to isolate its loopback
+API server. This requires unprivileged user namespaces.
+
 ## Bootstrap
 
 ```
@@ -92,8 +101,9 @@ just sync "$SHA" "$app"
 context; it does not wait for completion. An active operation is rejected; a
 resource-version precondition prevents overwriting a concurrent request.
 
-Uses your existing kubeconfig (context `homelab`). The Argo UI is exposed
-via the cluster ingress behind the kepler L4 LB (no LoadBalancer Service).
+These commands use kubeconfig context `homelab` by default. Export
+`KUBE_CONTEXT` for the session to select another context for `just sync`,
+`just status` and `just diff`. Bootstrap stays pinned to `homelab`.
 
 ## Implemented prerequisites
 
@@ -109,21 +119,16 @@ via the cluster ingress behind the kepler L4 LB (no LoadBalancer Service).
 
 ## Current applications
 
-The root app manages 23 child applications (24 Argo Applications including
-`root`):
+List the declared child applications from the same manifests Argo renders.
 
-- `argocd`, `traefik`, `csi-driver-nfs`, `external-secrets`, `cert-manager`,
-  `clickhouse-operator`, `kube-state-metrics`, `alloy-metrics`, `keda`,
-  `monitoring`, `loki`, `scrutiny`, `wazuh`, `authentik`,
-  `langfuse`, `litellm`, `mcp-echo`, `openwebui`, `changedetection`,
-  `karakeep`, `immich`, and the `cognee` graph+RAG experiment.
+```sh
+kubectl kustomize clusters/kepler/apps | yq 'select(.kind == "Application") | .metadata.name'
+```
+
 - Traefik is the default IngressClass behind Kepler's `.250` L4 endpoint.
 - ESO reads runtime secrets from OpenBao@Discovery through a dedicated AppRole.
 - Harbor is intentionally **not** an Argo application. It moved to Discovery
   on 2026-06-22 to avoid the registry self-hosting bootstrap trap.
-- The in-cluster Vault application was removed on 2026-06-29. The remaining
-  `platform/harbor/` and `platform/vault/` directories are historical scaffolds,
-  not root-app children.
 
 ## Coupling
 
@@ -133,7 +138,7 @@ ingress) · `desktop-nixos` (OpenBao host service, sops secret seed,
 the leaf here → grant ACL → seed secret → sync the reviewed revision as shown
 above.
 
-## Ops notes (grill follow-ups)
+## Operations
 
 - **Bootstrap credentials are durable (P0 closed 2026-07-15).** `desktop-nixos`
   sops owns the dedicated read-only Argo deploy key and ESO AppRole secret ID.
@@ -144,9 +149,6 @@ above.
 
 - **Renovate is active** through the fleet shared preset. Chart and Actions
   updates land through PRs after `helm template | kubeconform` validation.
-- **Branch protection / review gate:** every Argo application is manual while
-  `main` is unprotected. Sync root and children at the reviewed commit as shown
-  above. Restore auto-sync only after branch protection is enabled.
 - **Cognee consumes the published `cognee-homelab` image.** Its
   [resources](apps/cognee/resources.yaml) pin the Harbor image by digest and
   declare the `cognee-harbor` pull secret. For a new deployment, verify the

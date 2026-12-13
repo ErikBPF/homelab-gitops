@@ -24,7 +24,7 @@ The running Service type has not been observed in this task.
 
 1. Wait until the real three-day image-age gate passes, no earlier than
    2026-11-08 19:11:35 UTC. Keep the PR draft until the rollout window is agreed.
-2. From this source revision, run `helm dependency build platform/traefik`, then
+2. From this source revision, run `helm dependency update platform/traefik`, then
    `helm template traefik platform/traefik --include-crds`. The release contract
    requires exactly one definition per CRD name and all 25 required CRDs.
 3. Review the Argo desired/live diff for every CRD before sync. The main chart is

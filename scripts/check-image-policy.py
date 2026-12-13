@@ -120,8 +120,8 @@ class Unit:
     def text(self):
         if self.kind == "helm":
             subprocess.run(
-                ["helm", "dependency", "build", self.path],
-                cwd=self.root, check=False, capture_output=True, text=True,
+                ["helm", "dependency", "update", self.path],
+                cwd=self.root, check=True, capture_output=True, text=True,
             )
             command = ["helm", "template", Path(self.path).name, self.path]
         else:

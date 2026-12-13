@@ -12,7 +12,7 @@ not completion of metrics-only authorization: `nodes/proxy` still permits
 powerful indirect access. Removing it requires a disposable compatibility test
 for direct kubelet metrics, certificate validation and the required series.
 
-After `helm dependency build platform/alloy-metrics`, run
+After `helm dependency update platform/alloy-metrics`, run
 `python3 tests/alloy-rbac.py` or the existing
 `bash tests/alloy-resilience.sh`. The owner validator runs the latter. The new
 contract renders the actual chart with namespace `monitoring`, checks the roles
