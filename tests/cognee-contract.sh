@@ -176,7 +176,7 @@ done
 python3 tests/cognee-restore-identity.py
 
 # Completion requires restored replicas/readiness, including failure cleanup.
-python3 tests/test_cognee_backup.py
+python3 -m unittest discover -s tests -p 'test_cognee_*.py'
 
 # rollout status uses a namespace-scoped ListWatch; preserve its read permissions.
 yq -o=json 'select(.kind == "Role" and .metadata.name == "cognee-backup") | .rules[] | select(.resources[] == "deployments")' "$manifest" \

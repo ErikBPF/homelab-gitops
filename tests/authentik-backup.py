@@ -52,6 +52,11 @@ class BackupTest(unittest.TestCase):
                 staging = root / 'backups'
                 staging.mkdir()
                 commands = {
+                    # Record production timings and shorten only the fixture clock.
+                    'timeout': 'echo "timeout $1" >> "$TRACE.clock"\nshift\n'
+                        + 'exec ' + shutil.which('timeout') + ' 2 "$@"\n',
+                    'sleep': 'echo "sleep $*" >> "$TRACE.clock"\n'
+                        + 'exec ' + shutil.which('sleep') + ' 0.05\n',
                     'pg_isready': 'echo probe >> "$TRACE"\n'
                         '[[ $READY == yes ]] || exit 2\n'
                         '[[ $(wc -l < "$TRACE") -ge 3 ]] || exit 2\n'
@@ -72,8 +77,11 @@ class BackupTest(unittest.TestCase):
                     env=os.environ | {'PATH': f'{root}:{os.environ["PATH"]}',
                         'TRACE': str(trace), 'READY_FILE': str(root / 'ready'),
                         'READY': 'yes' if ready else 'no'},
-                    capture_output=True, text=True, timeout=40)
+                    capture_output=True, text=True, timeout=10)
                 calls = trace.read_text().splitlines() if trace.exists() else []
+                timings = (root / 'trace.clock').read_text().splitlines()
+                self.assertEqual(timings[0], 'timeout 30')
+                self.assertEqual(set(timings[1:]), {'sleep 1'})
                 if ready:
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(calls, ['probe', 'probe', 'probe', 'dump'])

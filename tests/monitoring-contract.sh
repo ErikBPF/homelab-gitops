@@ -61,32 +61,30 @@ test "$(yq -r '.loki.singleBinary.replicas' "$root/platform/loki/values.yaml")" 
 for mode in backend read write; do
   test "$(yq -r ".loki.$mode.replicas" "$root/platform/loki/values.yaml")" = 0
 done
-for app in monitoring loki; do
-  render=$(mktemp)
-  helm template "$app" "$root/platform/$app" >"$render"
-  python3 "$root/scripts/check-first-wave-resources.py" "$render"
-  rm -f "$render"
-done
-
 render=$(mktemp)
+trap 'rm -f "$render"' EXIT
+helm template loki "$root/platform/loki" >"$render"
+python3 "$root/scripts/check-first-wave-resources.py" "$render"
 helm template monitoring "$root/platform/monitoring" >"$render"
+python3 "$root/scripts/check-first-wave-resources.py" "$render"
+for kind in Issuer Certificate; do
+  yq -e "select(.kind == \"$kind\")" "$render" >/dev/null
+done
+test "$(yq -r 'select(.kind == "Certificate") | .spec.secretName' "$render")" = monitoring-ingress-tls
 test "$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "grafana-alerting") | .data["buzz-rules.yaml"]' "$render" | yq -r '.deleteRules | length')" = 4
 ! yq -e 'select(.kind == "PrometheusRule") | .spec.groups[].rules[]? | select(.alert == "PrometheusNotConnectedToAlertmanagers")' "$render" >/dev/null 2>&1
 yq -e 'select(.kind == "PrometheusRule") | .spec.groups[].rules[]? | select(.alert == "KubeletDown")' "$render" >/dev/null
 test "$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "monitoring-kube-prometheus-kubelet") | .spec.endpoints[] | select(.path == null) | .relabelings[] | select(.targetLabel == "cluster") | .replacement' "$render")" = homelab
 test "$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "monitoring-kube-prometheus-kubelet") | .spec.endpoints[] | select(.path == null) | .relabelings[] | select(.targetLabel == "cluster") | .action' "$render")" = replace
 test "$(yq -r 'select(.kind == "ServiceMonitor" and .metadata.name == "monitoring-kube-prometheus-kubelet") | .spec.endpoints[] | select(.path == null) | .relabelings[] | select(.targetLabel == "metrics_path" and .action == "replace") | .sourceLabels[]' "$render")" = __metrics_path__
-rm -f "$render"
 
 for app in scrutiny; do
-  render=$(mktemp)
   kubectl kustomize "$root/platform/$app" >"$render"
   yq -e 'select(.kind == "Deployment") | .spec.template.spec.containers[0].image | contains("@sha256:")' "$render" >/dev/null
   yq -e 'select(.kind == "Deployment") | .spec.template.spec.containers[0].readinessProbe and .spec.template.spec.containers[0].livenessProbe' "$render" >/dev/null
   yq -e 'select(.kind == "PersistentVolumeClaim") | .spec.storageClassName and .spec.resources.requests.storage' "$render" >/dev/null
   yq -e 'select(.kind == "Ingress") | .spec.rules[0].host' "$render" >/dev/null
   python3 "$root/scripts/check-first-wave-resources.py" "$render"
-  rm -f "$render"
 done
 
 grep -Fq 'vault-platform' "$root/platform/monitoring/templates/externalsecret.yaml"
@@ -96,13 +94,6 @@ for file in contactpoints policies rules storage-rules templates; do
   test -s "$root/platform/monitoring/files/alerting/$file.yaml"
 done
 grep -Fq 'grafana_alert: "1"' "$root/platform/monitoring/templates/grafana-alerting.yaml"
-render=$(mktemp)
-helm template monitoring "$root/platform/monitoring" >"$render"
-for kind in Issuer Certificate; do
-  yq -e "select(.kind == \"$kind\")" "$render" >/dev/null
-done
-test "$(yq -r 'select(.kind == "Certificate") | .spec.secretName' "$render")" = monitoring-ingress-tls
-rm -f "$render"
 test -x "$root/scripts/bootstrap-monitoring-dns01-token.sh"
 grep -Fq 'IFS= read -r api_token' "$root/scripts/bootstrap-monitoring-dns01-token.sh"
 ! grep -Fq 'http://hermes-argus:8644' "$root/platform/monitoring/files/alerting/contactpoints.yaml"

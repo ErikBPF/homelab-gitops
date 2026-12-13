@@ -3,6 +3,8 @@
 
 import importlib.util
 import pathlib
+import subprocess
+from unittest.mock import patch
 from datetime import datetime, timezone
 
 MODULE = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "check-image-policy.py"
@@ -77,5 +79,22 @@ assert policy.registry("busybox") == ("registry-1.docker.io", "library/busybox")
 assert policy.registry(
     "harbor.homelab.pastelariadev.com/langfuse/langfuse/langfuse"
 ) == ("registry-1.docker.io", "langfuse/langfuse")
+
+# A failed refresh must never validate a chart left in the local checkout.
+def unavailable(command, *, check, **kwargs):
+    assert command[:3] == ["helm", "dependency", "update"]
+    result = subprocess.CompletedProcess(command, 1)
+    if check:
+        result.check_returncode()
+    return result
+
+
+with patch.object(policy.subprocess, "run", unavailable):
+    try:
+        policy.Unit("helm", "example").text()
+    except subprocess.CalledProcessError:
+        pass
+    else:
+        raise AssertionError("dependency update failure ignored")
 
 print("image policy helpers OK")

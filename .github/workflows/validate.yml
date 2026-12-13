@@ -44,7 +44,12 @@ jobs:
           sudo install kubeconform /usr/local/bin/
 
       - name: Install manifest-test dependencies
-        run: python -m pip install --disable-pip-version-check PyYAML==6.0.3 uv==0.13.10
+        run: |
+          if ! command -v just >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y just
+          fi
+          python -m pip install --disable-pip-version-check PyYAML==6.0.3 uv==0.13.10
 
       - name: Install PromQL test tool
         env:

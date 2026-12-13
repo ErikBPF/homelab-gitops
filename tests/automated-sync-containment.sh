@@ -36,3 +36,11 @@ PY
 
 test "$(yq -r '.spec.project' bootstrap/root-app.yaml)" = platform
 grep -Fq 'kubectl --context {{ctx}} apply -f clusters/kepler/apps/projects.yaml' justfile
+
+# Image age and manifest validation render the same wrappers.
+helm_version() {
+  yq -er '.jobs[].steps[] | select(.uses == "azure/setup-helm@*") | .with.version' "$1"
+}
+validate_version=$(helm_version .github/workflows/validate.yml)
+age_version=$(helm_version .github/workflows/image-age.yml)
+test "$validate_version" = "$age_version"

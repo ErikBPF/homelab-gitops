@@ -12,7 +12,7 @@ Two invariants, chosen per wrapper:
 - chart version == image version  (the chart version tracks the app version)
 - chart appVersion == image version (the chart versions independently)
 
-The appVersion check reads the vendored dependency that `helm dependency build`
+The appVersion check reads the vendored dependency that `helm dependency update`
 leaves in `<wrapper>/charts/`, which `scripts/validate.sh` produces before it
 runs this contract.
 """
@@ -75,7 +75,7 @@ def image_tag(values, values_key, image_key):
 def vendored_app_version(wrapper, name, version):
     tarball = wrapper / "charts" / f"{name}-{version}.tgz"
     assert tarball.is_file(), (
-        f"{tarball} missing — run `helm dependency build {wrapper.name}` first"
+        f"{tarball} missing — run `helm dependency update {wrapper.name}` first"
     )
     with tarfile.open(tarball) as archive:
         member = next(m for m in archive.getmembers() if m.name.endswith("Chart.yaml"))

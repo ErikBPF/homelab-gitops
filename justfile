@@ -5,6 +5,7 @@ set shell := ["bash", "-uc"]
 
 ctx := "homelab"
 ns  := "argocd"
+argo_ctx := if env("KUBE_CONTEXT", "") == "" { ctx } else { env("KUBE_CONTEXT") }
 
 test:
     bash scripts/validate.sh
@@ -39,17 +40,9 @@ sync revision app="root":
 sync-platform-project revision:
     scripts/sync.sh {{quote(revision)}} root platform-project
 
-# One-time cutover: remove the retired Kepler work-test vcluster and its resources.
-retire-vcluster-pastelariadev:
-    scripts/retire-vcluster-pastelariadev.sh
-
-# Failed P0 gate rollback: remove the unready Cognee canary and its empty resources.
-retire-cognee-canary:
-    scripts/retire-cognee-canary.sh
-
 # What Argo sees.
 status:
-    kubectl --context {{ctx}} -n {{ns}} get applications -o wide
+    kubectl --context {{quote(argo_ctx)}} -n {{ns}} get applications -o wide
 
 # Value-free active Grafana inventory. Fails if Kubernetes or Grafana is unavailable.
 grafana-alert-status:
@@ -95,12 +88,19 @@ restart-alloy:
     kubectl --context {{ctx}} -n monitoring rollout status deployment/alloy-metrics --timeout=2m
 
 diff app="root":
-    kubectl --context {{ctx}} -n {{ns}} exec statefulset/argocd-application-controller -- argocd app diff {{app}} --core
+    kubectl --context {{quote(argo_ctx)}} -n {{ns}} exec statefulset/argocd-application-controller -- argocd app diff {{quote(app)}} --core
 
 # Validate charts render before pushing (catches bad values locally).
+[positional-arguments]
 template component:
-    helm dependency build ./platform/{{component}}
-    helm template {{component}} ./platform/{{component}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! $1 =~ ^[a-z0-9][a-z0-9-]*$ || ! -f ./platform/$1/Chart.yaml ]]; then
+        echo "Expected a chart name under platform/" >&2
+        exit 2
+    fi
+    helm dependency update "./platform/$1"
+    helm template "$1" "./platform/$1"
 
 ui:
     @echo "Argo UI (via ingress): https://argocd.k8s.pastelariadev.com"
@@ -109,13 +109,6 @@ ui:
 password:
     kubectl --context {{ctx}} -n {{ns}} get secret argocd-initial-admin-secret \
         -o jsonpath='{.data.password}' | base64 -d; echo
-
-# Stamp the real git remote into every Argo Application + the root app (run once
-# after creating + pushing the repo, if the URL differs from the placeholder).
-set-repo url:
-    grep -rl 'github.com/ErikBPF/homelab-gitops' bootstrap clusters \
-        | xargs sed -i "s|ssh://git@ssh.github.com:443/ErikBPF/homelab-gitops.git|{{url}}|g"
-    @echo ":: repoURL set to {{url}}"
 
 # Produce a bounded Authentik dump using the deployed CronJob.
 backup-authentik:

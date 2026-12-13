@@ -20,6 +20,7 @@ if [[ ! $app =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]]; then
   exit 2
 fi
 
+printf 'Argo context: %s\n' "$context" >&2
 state=$(kubectl --context "$context" -n argocd get application "$app" -o json)
 # Guard against replacing another operator's request, including a concurrent one.
 patch=$(jq -ce --arg revision "$revision" --arg selector "$selector" '
