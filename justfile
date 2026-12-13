@@ -91,9 +91,16 @@ diff app="root":
     kubectl --context {{quote(argo_ctx)}} -n {{ns}} exec statefulset/argocd-application-controller -- argocd app diff {{quote(app)}} --core
 
 # Validate charts render before pushing (catches bad values locally).
+[positional-arguments]
 template component:
-    helm dependency update ./platform/{{component}}
-    helm template {{component}} ./platform/{{component}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! $1 =~ ^[a-z0-9][a-z0-9-]*$ || ! -f ./platform/$1/Chart.yaml ]]; then
+        echo "Expected a chart name under platform/" >&2
+        exit 2
+    fi
+    helm dependency update "./platform/$1"
+    helm template "$1" "./platform/$1"
 
 ui:
     @echo "Argo UI (via ingress): https://argocd.k8s.pastelariadev.com"

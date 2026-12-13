@@ -35,3 +35,17 @@ for expected in 'custom context' homelab; do
   just diff
   diff -u <(printf '%s\n' get patch get exec) "$trace"
 done
+
+# A template request must stay inside the selected platform chart.
+cat >"$tmp/helm" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$trace"
+STUB
+chmod +x "$tmp/helm"
+: > "$trace"
+if just template ../argocd >/dev/null 2>&1 || [[ -s $trace ]]; then
+  echo "template accepted a path outside platform" >&2
+  exit 1
+fi
+just template monitoring
+diff -u <(printf '%s\n' 'dependency update ./platform/monitoring' 'template monitoring ./platform/monitoring') "$trace"
