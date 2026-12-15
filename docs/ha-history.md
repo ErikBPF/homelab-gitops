@@ -46,9 +46,43 @@ Bootstrap SQL runs on first initialization. Refreshing a Secret does not
 change a PostgreSQL role. Coordinate ALTER ROLE, ESO refresh, restart and a
 new recovery drill for credential changes. Recover an interrupted first boot
 by inspecting the retained database before repairing missing initialization.
-Never delete a PVC to retry. Revert the Application to halt jobs and service.
-Namespace and backup claim resist automatic deletion. StatefulSet claims
-use the default retain behavior. Inspect data before any manual retirement.
+Never delete a PVC to retry.
+
+### Stop or retire the database
+
+The rendered Application lacks a cascading deletion finalizer. Removing it
+can leave both workloads running. Argo self-heal also reverses manual changes.
+Use separate reviewed changes and verify each sync in the Kepler context.
+
+1. Keep the Application and namespace. Set `spec.suspend: true` on the
+   `history-backup` CronJob in `apps/home-services/ha-history/resources.yaml`.
+   Wait for Argo to sync and verify suspension. Wait for all active Jobs
+   including manual backups to finish. Investigate any failed or stalled
+   backup before proceeding.
+2. Keep the CronJob suspended. Set `spec.replicas: 0` on StatefulSet
+   `postgres`. Wait for sync, shutdown of `postgres-0` and removal of all
+   database endpoints and backup pods. Verify both PVCs remain Bound to their
+   original volumes. Stop if either claim is missing or changed.
+3. For a pause, leave the stopped resources under Argo. For retirement,
+   remove the child Application only after those checks. Retain the namespace,
+   policies and both claims. Recheck the stopped workloads and claims after
+   root sync. Inspect retained objects before separately authorized cleanup.
+   Keep backup retention under operator control while the CronJob is suspended.
+
+Run the relevant checks after each stage with the verified context selected.
+
+```sh
+kubectl -n ha-history get cronjob history-backup -o jsonpath='{.spec.suspend}'
+kubectl -n ha-history get jobs,pods
+kubectl -n ha-history get statefulset postgres
+kubectl -n ha-history get endpointslices -l kubernetes.io/service-name=postgres
+kubectl -n ha-history get pvc data-postgres-0 history-backups
+```
+
+To resume, sync one database replica first. Verify readiness and a manual
+encrypted backup and restore before resuming the schedule.
+
+### Validation
 
 The rendered-resource test failed on the absent application. After the changes
 `python tests/ha-history.py` passed. `bash tests/ha-history-restore.sh` exercised
