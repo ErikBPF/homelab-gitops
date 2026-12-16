@@ -190,3 +190,31 @@ Withdraw through a reviewed source revert at a published main revision, accounti
 for provisioning tombstones when retiring deployed UIDs. Preserve protected
 receipts, the existing finding notifier and host/datasource health rules; never
 roll back remote infrastructure just to recover monitoring.
+
+## Security observation
+
+Enable these rules only after the host exporters publish eight Kepler and
+two Discovery reports. Check the Security observation dashboard for report
+age and health separately. Reports present includes stale results.
+
+| Warning after five minutes | First checks |
+| --- | --- |
+| Security observation missing or unhealthy | Check Alloy textfile scrape errors and the named report. Daily scans expire after 30 hours, history after eight days, OpenBao after two hours and Harbor after eight hours. Future timestamps also fail. |
+| Unreviewed Gitleaks count increased | Compare the private receipt with the preceding scan for the same repository and cadence. Inspect suspected matches privately. Never paste values into alerts or tickets. |
+
+Kepler's ClamAV findings, bad definitions and collection failures need
+investigation even when the unreviewed count is unchanged. Private Servarr
+uses a local ref. Check its upstream freshness separately. Discovery covers
+OpenBao error and policy activity and Harbor expiry. Quiet audit windows
+do not prove log delivery. Never-expiring robots remain visible.
+
+Growth compares the current count with the lowest sample in the last hour.
+First samples, long gaps and equal-count substitutions can escape detection.
+Recovery means this comparison cleared. It does not certify remediation.
+
+The existing warning policy routes to Discord incidents. Synthetic tests in
+`tests/monitoring-promql.py` exercise each target and check the receiver.
+They first failed on missing provisioning. The dashboard contract likewise
+failed before the dashboard existed. Both passed after rendering and rule
+testing. No synthetic Discord message was sent. A live drill needs separate
+authorization. Revert the alerting change before disabling host publication.

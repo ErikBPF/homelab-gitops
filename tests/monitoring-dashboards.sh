@@ -49,10 +49,10 @@ render=$(mktemp)
 trap 'rm -f "$render"' EXIT
 helm template monitoring platform/monitoring >"$render"
 
-# The generated dashboard ConfigMap carries the sidecar label and both files.
+# The generated dashboard ConfigMap carries the sidecar label and all three files.
 test "$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "grafana-dashboards") | .metadata.labels.grafana_dashboard' "$render")" = 1
-test "$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "grafana-dashboards") | .data | keys | length' "$render")" = 2
-for key in gateway-health.json ipfix-flows.json; do
+test "$(yq -r 'select(.kind == "ConfigMap" and .metadata.name == "grafana-dashboards") | .data | keys | length' "$render")" = 3
+for key in gateway-health.json ipfix-flows.json security-observation.json; do
   yq -e "select(.kind == \"ConfigMap\" and .metadata.name == \"grafana-dashboards\") | .data[\"$key\"]" "$render" >/dev/null
 done
 grep -Fq 'grafana_dashboard: "1"' platform/monitoring/templates/grafana-dashboards.yaml

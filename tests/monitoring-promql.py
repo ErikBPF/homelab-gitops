@@ -39,6 +39,45 @@ def alert_case(uid, name, metrics, expected):
     })
 
 
+# Every expected report must fail independently even with nine fresh neighbours.
+health = "security-observation-unhealthy"
+growth = "security-observation-growth"
+alert_dir = root / "platform/monitoring/files/alerting"
+policy = yaml.safe_load((alert_dir / "policies.yaml").read_text())["policies"][0]
+contacts = yaml.safe_load((alert_dir / "contactpoints.yaml").read_text())["contactPoints"]
+assert policy["receiver"] == "discord"
+assert any(c["name"] == "discord" and r["uid"] == "discord-incidents" and r["type"] == "discord"
+           for c in contacts for r in c["receivers"])
+for uid in (health, growth):
+    rule = all_rules[uid]
+    assert rule["labels"] == {"severity": "warning", "category": "security"}
+    assert rule["for"] == "5m" and "notification_settings" not in rule
+    for route in policy["routes"]:
+        assert route["object_matchers"] in ([["severity", "=", "critical"]], [["severity", "=", "info"]])
+
+targets = {f'instance="kepler",source="{source}",repository="{repo}"': hours
+           for source, hours in (("daily", 30), ("history", 192))
+           for repo in ("desktop-nixos", "homelab-gitops", "homelab-iac", "servarr")}
+targets.update({'instance="discovery",source="openbao"': 2, 'instance="discovery",source="harbor"': 8})
+reports = {f'homelab_observation_{key}{{{labels}}}': value for labels in targets
+           for key, value in (("healthy", 1), ("timestamp_seconds", 599))}
+alert_case(health, "all fresh", reports, 0)
+alert_case(health, "all missing", {}, 1)
+for labels, hours in targets.items():
+    status = f'homelab_observation_healthy{{{labels}}}'
+    stamp = f'homelab_observation_timestamp_seconds{{{labels}}}'
+    for metric in (status, stamp):
+        alert_case(health, f"missing {metric}", {k: v for k, v in reports.items() if k != metric}, 1)
+    alert_case(health, f"failed {labels}", {**reports, status: 0}, 1)
+    for value, expected in [(601, 1), (600 - hours * 3600, 0), (599 - hours * 3600, 1)]:
+        alert_case(health, f"{labels} timestamp {value}", {**reports, stamp: value}, expected)
+
+for source in ("daily", "history"):
+    metric = f'homelab_observation_unreviewed{{instance="kepler",source="{source}",repository="servarr"}}'
+    for count, expected in [(2, 0), (3, 0), (4, 1)]:
+        alert_case(growth, f"{source} count {count}", {metric: f"3+0x3 {count}+0x6"}, expected)
+alert_case(growth, "no prior report", {}, 0)
+
 # The only enrolled endpoint must alert when inactive or its telemetry disappears.
 wazuh_uid = "wazuh-orion-agent-unavailable"
 assert wazuh_uid in all_rules, "Wazuh agent loss has no provisioned alert"
