@@ -1,0 +1,95 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: security-observation
+    folder: Infra Alerts
+    interval: 1m
+    rules:
+      - uid: security-observation-unhealthy
+        title: Security observation missing or unhealthy
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: 'Check the {{ $labels.source }} report{{ with $labels.repository }} for {{ . }}{{ end }} and its collection time.'
+        labels: &security
+          severity: warning
+          category: security
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                (
+                  group by (instance, source, repository) (homelab_observation_healthy)
+                  unless
+                  group by (instance, source, repository) (
+                    (homelab_observation_healthy == 1)
+                    and (homelab_observation_timestamp_seconds <= time())
+                    and (
+                      (homelab_observation_timestamp_seconds{source="daily"} >= time() - 30*3600)
+                      or (homelab_observation_timestamp_seconds{source="history"} >= time() - 8*86400)
+                      or (homelab_observation_timestamp_seconds{source="openbao"} >= time() - 2*3600)
+                      or (homelab_observation_timestamp_seconds{source="harbor"} >= time() - 8*3600)
+                    )
+                  )
+                )
+                or absent(homelab_observation_healthy{instance="kepler",source="daily",repository="desktop-nixos"})
+                or absent(homelab_observation_healthy{instance="kepler",source="daily",repository="homelab-iac"})
+                or absent(homelab_observation_healthy{instance="kepler",source="daily",repository="homelab-gitops"})
+                or absent(homelab_observation_healthy{instance="kepler",source="daily",repository="servarr"})
+                or absent(homelab_observation_healthy{instance="kepler",source="history",repository="desktop-nixos"})
+                or absent(homelab_observation_healthy{instance="kepler",source="history",repository="homelab-iac"})
+                or absent(homelab_observation_healthy{instance="kepler",source="history",repository="homelab-gitops"})
+                or absent(homelab_observation_healthy{instance="kepler",source="history",repository="servarr"})
+                or absent(homelab_observation_healthy{instance="discovery",source="openbao"})
+                or absent(homelab_observation_healthy{instance="discovery",source="harbor"})
+          - &reduce
+            refId: B
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: {type: __expr__, uid: __expr__}
+          - &threshold
+            refId: C
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: {type: __expr__, uid: __expr__}
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: security-observation-growth
+        title: Unreviewed Gitleaks count increased
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: 'Review {{ $labels.repository }} {{ $labels.source }} results. More unreviewed matches than the minimum observed in the last hour.'
+        labels: *security
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                homelab_observation_unreviewed{instance="kepler",source=~"daily|history"}
+                > bool min_over_time(homelab_observation_unreviewed{instance="kepler",source=~"daily|history"}[1h])
+          - *reduce
+          - *threshold

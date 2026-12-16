@@ -190,3 +190,59 @@ Withdraw through a reviewed source revert at a published main revision, accounti
 for provisioning tombstones when retiring deployed UIDs. Preserve protected
 receipts, the existing finding notifier and host/datasource health rules; never
 roll back remote infrastructure just to recover monitoring.
+
+## Security observation
+
+Enable these rules only after the host exporters publish eight Kepler and
+two Discovery reports. Check the Security observation dashboard for report
+age and health separately. Reports present includes stale results.
+
+| Warning after five minutes | First checks |
+| --- | --- |
+| Security observation missing or unhealthy | Check Alloy textfile scrape errors and the named report. Daily scans expire after 30 hours, history after eight days, OpenBao after two hours and Harbor after eight hours. Future timestamps also fail. |
+| Unreviewed Gitleaks count increased | Compare the private receipt with the preceding scan for the same repository and cadence. Inspect suspected matches privately. Never paste values into alerts or tickets. |
+
+Kepler's ClamAV findings, bad definitions and collection failures need
+investigation even when the unreviewed count is unchanged. Private Servarr
+uses a local ref. Check its upstream freshness separately. Discovery covers
+OpenBao error and policy activity and Harbor expiry. Quiet audit windows
+do not prove log delivery. Never-expiring robots remain visible.
+
+Growth compares the current count with the lowest sample in the last hour.
+First samples, long gaps and equal-count substitutions can escape detection.
+Recovery means this comparison cleared. It does not certify remediation.
+
+The existing warning policy routes to Discord incidents. Synthetic tests in
+`tests/monitoring-promql.py` exercise each target and check the receiver.
+They first failed on missing provisioning. The dashboard contract likewise
+failed before the dashboard existed. Both passed after rendering and rule
+testing. No synthetic Discord message was sent. A live drill needs separate
+authorization.
+
+### Retire security observation alerts
+
+Keep both exporters running during rollback. Removing the YAML alone can
+leave Grafana evaluating the missing-report rule after publication stops.
+
+1. In a reviewed GitOps change, replace the entire contents of
+   `platform/monitoring/files/alerting/observation-rules.yaml` with the
+   following retirement file. Keep the tombstones across later syncs so
+   database restores also retire these rules.
+
+   ```yaml
+   apiVersion: 1
+   deleteRules:
+     - orgId: 1
+       uid: security-observation-unhealthy
+     - orgId: 1
+       uid: security-observation-growth
+   groups: []
+   ```
+
+2. Wait for GitOps sync and successful Grafana provisioning. In organization
+   1, verify both UIDs are absent from the live alert rule inventory using
+   an account with access to Infra Alerts. A failed lookup or an empty
+   notification history does not establish removal.
+3. Only after both rules are gone, stop Discovery publication and restore
+   the previous Kepler package. If either UID remains or verification fails,
+   keep publishing and investigate provisioning.
