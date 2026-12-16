@@ -217,4 +217,32 @@ The existing warning policy routes to Discord incidents. Synthetic tests in
 They first failed on missing provisioning. The dashboard contract likewise
 failed before the dashboard existed. Both passed after rendering and rule
 testing. No synthetic Discord message was sent. A live drill needs separate
-authorization. Revert the alerting change before disabling host publication.
+authorization.
+
+### Retire security observation alerts
+
+Keep both exporters running during rollback. Removing the YAML alone can
+leave Grafana evaluating the missing-report rule after publication stops.
+
+1. In a reviewed GitOps change, replace the entire contents of
+   `platform/monitoring/files/alerting/observation-rules.yaml` with the
+   following retirement file. Keep the tombstones across later syncs so
+   database restores also retire these rules.
+
+   ```yaml
+   apiVersion: 1
+   deleteRules:
+     - orgId: 1
+       uid: security-observation-unhealthy
+     - orgId: 1
+       uid: security-observation-growth
+   groups: []
+   ```
+
+2. Wait for GitOps sync and successful Grafana provisioning. In organization
+   1, verify both UIDs are absent from the live alert rule inventory using
+   an account with access to Infra Alerts. A failed lookup or an empty
+   notification history does not establish removal.
+3. Only after both rules are gone, stop Discovery publication and restore
+   the previous Kepler package. If either UID remains or verification fails,
+   keep publishing and investigate provisioning.
