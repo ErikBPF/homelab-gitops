@@ -48,6 +48,7 @@ for contract in \
   tests/test_image_policy.py \
   tests/chart-image-parity.py \
   tests/path-boundary-contract.sh \
+  tests/ha-history.py \
   tests/resource-contract.sh \
   tests/platform-prerequisites-contract.sh \
   tests/lane-secretstore-contract.sh \

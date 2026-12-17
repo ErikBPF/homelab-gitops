@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ha-history
+resources: [resources.yaml]
+configMapGenerator:
+  - name: database-init
+    files: [init.sql, pg_hba.conf]
+  - name: backup-script
+    files: [backup.sh]

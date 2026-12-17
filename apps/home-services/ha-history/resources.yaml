@@ -1,0 +1,199 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: history}
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: vault-home-services}
+  target: {name: history}
+  data:
+    - secretKey: POSTGRES_PASSWORD
+      remoteRef: {key: home-services/ha-history, property: POSTGRES_PASSWORD}
+    - secretKey: BACKUP_PASSWORD
+      remoteRef: {key: home-services/ha-history, property: BACKUP_PASSWORD}
+    - secretKey: tls.crt
+      remoteRef: {key: home-services/ha-history, property: SERVER_CERT}
+    - secretKey: tls.key
+      remoteRef: {key: home-services/ha-history, property: SERVER_KEY}
+    - secretKey: ca.crt
+      remoteRef: {key: home-services/ha-history, property: CA_CERT}
+    - secretKey: recipient.asc
+      remoteRef: {key: home-services/ha-history, property: BACKUP_RECIPIENT}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres}
+spec:
+  clusterIP: None
+  selector: {app: history-db}
+  ports: [{name: postgres, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres}
+spec:
+  replicas: 1
+  serviceName: postgres
+  selector: {matchLabels: {app: history-db}}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 8Gi}}
+  template:
+    metadata: {labels: {app: history-db}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: harbor.homelab.pastelariadev.com/dockerhub/pgvector/pgvector:0.8.6-pg18-bookworm@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+          args: [postgres, -c, ssl=on, -c, ssl_cert_file=/tls/tls.crt, -c, ssl_key_file=/tls/tls.key,
+                 -c, hba_file=/docker-entrypoint-initdb.d/pg_hba.conf,
+                 -c, log_parameter_max_length_on_error=0, -c, log_min_error_statement=panic]
+          env:
+            - {name: POSTGRES_DB, value: history}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: history, key: POSTGRES_PASSWORD}}
+            - name: BACKUP_PASSWORD
+              valueFrom: {secretKeyRef: {name: history, key: BACKUP_PASSWORD}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          readinessProbe:
+            exec:
+              command:
+                - bash
+                - -ec
+                - >-
+                  export PGHOST=postgres.ha-history.svc PGHOSTADDR=127.0.0.1 PGSSLMODE=verify-full
+                  PGSSLROOTCERT=/tls/ca.crt PGPASSWORD="$BACKUP_PASSWORD";
+                  test "$(psql -XAtw -U svc-history-postgres-backup -d history -c
+                  "SELECT 1 FROM pg_extension WHERE extname='vector'
+                  AND pg_has_role(current_user,'pg_read_all_data','member')")" = 1
+            timeoutSeconds: 5
+            periodSeconds: 10
+          ports: [{name: postgres, containerPort: 5432}]
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: bootstrap, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - name: bootstrap
+          configMap: {name: database-init}
+        - name: tls
+          secret:
+            secretName: history
+            defaultMode: 0440
+            items:
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+              - {key: ca.crt, path: ca.crt}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: history-backups
+  annotations: {argocd.argoproj.io/sync-options: 'Prune=false,Delete=false'}
+spec:
+  storageClassName: nfs-slow
+  accessModes: [ReadWriteMany]
+  resources: {requests: {storage: 96Gi}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: history-backup}
+spec:
+  schedule: "37 4 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        metadata: {labels: {app: history-backup}}
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+            runAsNonRoot: true
+            fsGroup: 999
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: backup
+              image: harbor.homelab.pastelariadev.com/dockerhub/pgvector/pgvector:0.8.6-pg18-bookworm@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a
+              command: [bash, /scripts/backup.sh]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              env:
+                - {name: PGHOST, value: postgres.ha-history.svc}
+                - {name: PGUSER, value: svc-history-postgres-backup}
+                - {name: PGDATABASE, value: history}
+                - {name: PGSSLMODE, value: verify-full}
+                - {name: PGSSLROOTCERT, value: /keys/ca.crt}
+                - name: PGPASSWORD
+                  valueFrom: {secretKeyRef: {name: history, key: BACKUP_PASSWORD}}
+              volumeMounts:
+                - {name: backups, mountPath: /backups}
+                - {name: tmp, mountPath: /tmp}
+                - {name: keys, mountPath: /keys, readOnly: true}
+                - {name: scripts, mountPath: /scripts, readOnly: true}
+          volumes:
+            - {name: backups, persistentVolumeClaim: {claimName: history-backups}}
+            - {name: tmp, emptyDir: {medium: Memory, sizeLimit: 16Mi}}
+            - {name: scripts, configMap: {name: backup-script}}
+            - name: keys
+              secret:
+                secretName: history
+                items:
+                  - {key: ca.crt, path: ca.crt}
+                  - {key: recipient.asc, path: recipient.asc}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: isolated}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: postgres}
+spec:
+  podSelector: {matchLabels: {app: history-db}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: history-backup}}}]
+      ports: [{protocol: TCP, port: 5432}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: backup}
+spec:
+  podSelector: {matchLabels: {app: history-backup}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: history-db}}}]
+      ports: [{protocol: TCP, port: 5432}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
