@@ -440,6 +440,24 @@ alert_case("host-systemd-unit-failed", "IaC reporter failure with old healthy li
     'homelab_iac_drift_last_complete_seconds{instance="discovery"}': 500,
 }, 1)
 
+dashboard = yaml.safe_load((root / "platform/monitoring/files/dashboards/security-observation.json").read_text())
+eso = {p["title"]: p["targets"][0]["expr"] for p in dashboard["panels"] if p["title"].startswith("ESO ")}
+for title, kind in [("ESO ExternalSecrets ready", "externalsecret"), ("ESO ClusterSecretStores ready", "clustersecretstore")]:
+    metric = kind + "_status_condition"
+    tests.append({
+        "name": title, "interval": "1m",
+        "input_series": [
+            {"series": metric + '{eso_controller="main",eso_object="a",instance="1"}', "values": "1"},
+            {"series": metric + '{eso_controller="main",eso_object="b",instance="2"}', "values": "1"},
+            {"series": metric + '{eso_controller="main",eso_object="b",instance="1"}', "values": "0"},
+        ],
+        "promql_expr_test": [{"expr": eso[title], "eval_time": "0m", "exp_samples": [{"labels": "{}", "value": 0.5}]}],
+    })
+tests.append({"name": "ESO missing", "interval": "1m", "promql_expr_test": [
+    {"expr": expr, "eval_time": "0m", "exp_samples": [{"labels": "{}", "value": 0}] if title == "ESO scrape" else []}
+    for title, expr in eso.items()]})
+assert len(eso) == 3 and "ESO scrape" in eso
+
 with tempfile.TemporaryDirectory(prefix="monitoring-promql-") as directory:
     path = Path(directory) / "tests.yaml"
     path.write_text(yaml.safe_dump({"evaluation_interval": "1m", "tests": tests}))
