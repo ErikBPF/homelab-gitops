@@ -16,6 +16,13 @@
       "matchFileNames": ["platform/**", "argocd/**"]
     },
     {
+      "description": "LiteLLM's existing PVC holds PostgreSQL 18 at /var/lib/postgresql/18/docker. A major upgrade needs an explicit pg_upgrade or dump/restore, so hold major image bumps at the PR author.",
+      "matchFileNames": ["apps/homelab/litellm/values.yaml"],
+      "matchPackageNames": ["docker.io/library/postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "description": "Archived Apollo experiments are reproduction receipts: their pinned digests must not drift, or the recorded run stops being reproducible.",
       "matchManagers": ["dockerfile", "regex"],
       "matchFileNames": ["apps/homelab/apollo-qwen27b/experiments/**"],
