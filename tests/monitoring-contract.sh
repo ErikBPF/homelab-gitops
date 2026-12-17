@@ -68,6 +68,25 @@ trap 'rm -f "$render"' EXIT
 helm template loki "$root/platform/loki" >"$render"
 python3 "$root/scripts/check-first-wave-resources.py" "$render"
 helm template monitoring "$root/platform/monitoring" >"$render"
+yq -e 'select(.kind == "PodMonitor" and .metadata.name == "eso-readiness")' "$render" | python3 -c '
+import sys, yaml
+monitor = yaml.safe_load(sys.stdin)
+assert monitor["metadata"]["labels"]["release"] == "monitoring"
+spec = monitor["spec"]
+assert spec["namespaceSelector"] == {"matchNames": ["external-secrets"]}
+assert spec["selector"]["matchLabels"] == {
+    "app.kubernetes.io/name":"external-secrets", "app.kubernetes.io/instance":"external-secrets"
+}
+endpoint, = spec["podMetricsEndpoints"]
+assert endpoint["port"] == "metrics" and not endpoint["honorLabels"]
+assert endpoint["relabelings"] == [{"action":"replace", "targetLabel":"eso_controller", "replacement":"main"}]
+keep, pseudonym, labels = endpoint["metricRelabelings"]
+assert keep["action"] == "keep" and keep["sourceLabels"] == ["__name__", "condition", "status"]
+assert keep["regex"] == "(externalsecret|clustersecretstore)_status_condition;Ready;True"
+assert pseudonym["action"] == "hashmod" and pseudonym["sourceLabels"] == ["exported_namespace", "name"]
+assert pseudonym["targetLabel"] == "eso_object" and pseudonym["modulus"] == 10**12
+assert labels == {"action":"labelkeep", "regex":"__name__|job|instance|eso_controller|eso_object"}
+'
 python3 "$root/scripts/check-first-wave-resources.py" "$render"
 for kind in Issuer Certificate; do
   yq -e "select(.kind == \"$kind\")" "$render" >/dev/null

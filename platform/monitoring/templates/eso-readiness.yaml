@@ -1,0 +1,31 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: eso-readiness
+  labels: {release: monitoring}
+spec:
+  namespaceSelector:
+    matchNames: [external-secrets]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: external-secrets
+      app.kubernetes.io/instance: external-secrets
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 60s
+      honorLabels: false
+      relabelings:
+        - targetLabel: eso_controller
+          replacement: main
+          action: replace
+      metricRelabelings:
+        - action: keep
+          sourceLabels: [__name__, condition, status]
+          regex: '(externalsecret|clustersecretstore)_status_condition;Ready;True'
+        # The pod owns namespace. The object's namespace becomes exported_namespace.
+        - action: hashmod
+          sourceLabels: [exported_namespace, name]
+          modulus: 1000000000000
+          targetLabel: eso_object
+        - action: labelkeep
+          regex: '__name__|job|instance|eso_controller|eso_object'
