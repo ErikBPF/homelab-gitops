@@ -42,6 +42,8 @@ test "$(yq -r '.kube-prometheus-stack.prometheus.prometheusSpec.additionalScrape
 ! grep -Fq 'wazuh_unifi_last_event_seconds' "$root/platform/monitoring/files/alerting/rules.yaml"
 yq -e '.deleteRules[] | select(.orgId == 1 and .uid == "security-control-unifi-siem-silent")' "$root/platform/monitoring/files/alerting/rules.yaml" >/dev/null
 yq -e '.deleteRules[] | select(.orgId == 1 and .uid == "litellm-semantic-readiness-failed")' "$root/platform/monitoring/files/alerting/recovery-rules.yaml" >/dev/null
+yq -e '.deleteRules[] | select(.orgId == 1 and .uid == "strata-chat-health")' "$root/platform/monitoring/files/alerting/rules.yaml" >/dev/null
+test "$(yq -r '[.groups[].rules[] | select(.uid == "strata-chat-health")] | length' "$root/platform/monitoring/files/alerting/rules.yaml")" = 0
 ! yq -e '.groups[].rules[] | select(.uid == "litellm-semantic-readiness-failed")' "$root/platform/monitoring/files/alerting/recovery-rules.yaml" >/dev/null 2>&1
 for uid in buzz-relay-down buzz-backup-stale buzz-restore-drill-stale buzz-offsite-restore-drill-stale; do
   yq -e ".deleteRules[] | select(.orgId == 1 and .uid == \"$uid\")" "$root/platform/monitoring/files/alerting/buzz-rules.yaml" >/dev/null
