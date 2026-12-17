@@ -200,7 +200,7 @@ age and health separately. Reports present includes stale results.
 | Warning after five minutes | First checks |
 | --- | --- |
 | Security observation missing or unhealthy | Check Alloy textfile scrape errors and the named report. Daily scans expire after 30 hours, history after eight days, OpenBao after two hours and Harbor after eight hours. Future timestamps also fail. |
-| Unreviewed Gitleaks count increased | Compare the private receipt with the preceding scan for the same repository and cadence. Inspect suspected matches privately. Never paste values into alerts or tickets. |
+| Unreviewed Gitleaks matches increased or changed | Compare the private receipt with the preceding scan for the same repository and cadence. Inspect suspected matches privately. Never paste values into alerts or tickets. |
 
 Kepler's ClamAV findings, bad definitions and collection failures need
 investigation even when the unreviewed count is unchanged. Private Servarr
@@ -208,9 +208,13 @@ uses a local ref. Check its upstream freshness separately. Discovery covers
 OpenBao error and policy activity and Harbor expiry. Quiet audit windows
 do not prove log delivery. Never-expiring robots remain visible.
 
-Growth compares the current count with the lowest sample in the last hour.
-First samples, long gaps and equal-count substitutions can escape detection.
-Recovery means this comparison cleared. It does not certify remediation.
+The existing count comparison covers increases above the last hour's minimum.
+Kepler also reports the last increase or equal-count change from a comparable
+scan. Its two-hour window covers the 110-minute batch timeout plus the
+five-minute pending interval. A change anywhere in a matched blob can prompt
+review. First samples and substitutions during a net decrease can escape
+detection. Recovery means the comparison cleared. It does not certify remediation.
+Older exporters retain the count comparison alone.
 
 The existing warning policy routes to Discord incidents. Synthetic tests in
 `tests/monitoring-promql.py` exercise each target and check the receiver.

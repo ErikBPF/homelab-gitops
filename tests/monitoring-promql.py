@@ -20,7 +20,7 @@ all_rules = {
 }
 
 
-def alert_case(uid, name, metrics, expected):
+def alert_case(uid, name, metrics, expected, *, minutes=10):
     """Apply the rule's real threshold and NoData policy after instant reduction."""
     rule = all_rules[uid]
     query = next(item["model"]["expr"] for item in rule["data"] if item["refId"] == "A")
@@ -30,11 +30,11 @@ def alert_case(uid, name, metrics, expected):
     no_data = {"OK": 0, "Alerting": 1}[rule["noDataState"]]
     tests.append({
         "name": f"{uid}: {name}", "interval": "1m",
-        "input_series": [{"series": metric, "values": value if isinstance(value, str) else f"{value}+0x10"}
+        "input_series": [{"series": metric, "values": value if isinstance(value, str) else f"{value}+0x{minutes}"}
                          for metric, value in metrics.items()],
         "promql_expr_test": [{
             "expr": f"max(({query}) {operator} bool {evaluator['params'][0]}) or vector({no_data})",
-            "eval_time": "10m", "exp_samples": [{"labels": "{}", "value": expected}],
+            "eval_time": f"{minutes}m", "exp_samples": [{"labels": "{}", "value": expected}],
         }],
     })
 
@@ -76,6 +76,11 @@ for source in ("daily", "history"):
     metric = f'homelab_observation_unreviewed{{instance="kepler",source="{source}",repository="servarr"}}'
     for count, expected in [(2, 0), (3, 0), (4, 1)]:
         alert_case(growth, f"{source} count {count}", {metric: f"3+0x3 {count}+0x6"}, expected)
+    changed = metric.replace("_unreviewed", "_change_timestamp_seconds")
+    for stamp, expected in [(0, 0), (580, 1), (601, 0)]:
+        alert_case(growth, f"{source} replacement {stamp}", {metric: 3, changed: stamp}, expected)
+    alert_case(growth, f"{source} delayed publication", {metric: 3, changed: 1200}, 1, minutes=130)
+    alert_case(growth, f"{source} expired replacement", {metric: 3, changed: 600}, 0, minutes=130)
 alert_case(growth, "no prior report", {}, 0)
 
 # The only enrolled endpoint must alert when inactive or its telemetry disappears.
