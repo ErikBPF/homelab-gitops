@@ -30,7 +30,11 @@ else
   echo "image ref policy: skipped (BASE_SHA unset)"
 fi
 
-uv run --project apps/home-services/ha-tts --frozen python -m unittest discover -s tests -p test_ha_tts.py
+# Production disables interpreter downloads. Test with the minor shipped by the image.
+tts_project=apps/home-services/ha-tts
+tts_python=$(sed -nE 's|^ *image: .*astral-sh/uv:.*-python([0-9]+\.[0-9]+)-.*|\1|p' "$tts_project/resources.yaml")
+[[ -n "$tts_python" ]] || { echo "Missing HA TTS image Python version" >&2; exit 1; }
+uv run --project "$tts_project" --python "$tts_python" --locked python -m unittest discover -s tests -p test_ha_tts.py
 
 python3 tests/security-release-contract.py --all
 
