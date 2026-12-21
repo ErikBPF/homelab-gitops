@@ -8,7 +8,7 @@ ns  := "argocd"
 argo_ctx := if env("KUBE_CONTEXT", "") == "" { ctx } else { env("KUBE_CONTEXT") }
 
 test:
-    bash scripts/validate.sh
+    scripts/with-validation-tools.sh scripts/validate.sh
 
 # Disposable local QEMU test only; never uses the host Kubernetes context.
 test-alloy-replica image_archive:

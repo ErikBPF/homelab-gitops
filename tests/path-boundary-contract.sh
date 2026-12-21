@@ -83,5 +83,21 @@ for path in root.glob("*.yaml"):
 PY
 
 grep -Eq '^test:' "$root/justfile"
-grep -Fq 'scripts/validate.sh' "$root/justfile"
+grep -Fxq '    scripts/with-validation-tools.sh scripts/validate.sh' "$root/justfile"
 grep -Fq 'run: scripts/validate.sh' "$root/.github/workflows/validate.yml"
+
+# Stop at venv creation so this probe exercises caller isolation without downloads.
+(
+  cd "$root"
+  export PYTHONHOME=foreign PYTHONPATH=foreign VIRTUAL_ENV=foreign
+  export PIP_TARGET=foreign PIP_PREFIX=foreign UV_PROJECT_ENVIRONMENT=foreign
+  export PIP_USER=1 PIP_PYTHON=foreign PIP_ROOT=foreign PIP_CONFIG_FILE=foreign
+  python3() {
+    [[ -z ${PYTHONHOME-}${PYTHONPATH-}${VIRTUAL_ENV-}${PIP_TARGET-}${PIP_PREFIX-} ]]
+    [[ -z ${PIP_USER-}${PIP_PYTHON-}${PIP_ROOT-} ]]
+    [[ $PIP_CONFIG_FILE == /dev/null ]]
+    [[ $UV_PROJECT_ENVIRONMENT == "$work/ha-tts" ]]
+    exit 0
+  }
+  source scripts/with-validation-tools.sh
+)

@@ -44,3 +44,8 @@ helm_version() {
 validate_version=$(helm_version .github/workflows/validate.yml)
 age_version=$(helm_version .github/workflows/image-age.yml)
 test "$validate_version" = "$age_version"
+test "$validate_version" = '${{ steps.pins.outputs.HELM_VERSION }}'
+for workflow in .github/workflows/{validate,image-age}.yml; do
+  yq -er '.jobs[].steps[] | select(.id == "pins") | .run' "$workflow" |
+    grep -Fx 'cat scripts/validation-versions >> "$GITHUB_OUTPUT"'
+done

@@ -26,14 +26,18 @@ jobs:
       # Helm 4.3.3 rejects the external $ref in bjw-s common values.schema.json
       # ("external schema $ref resolution is not supported"). Pin until upstream
       # supports it; bump after checking immich and other bjw-s consumers.
+      - name: Load validation pins
+        id: pins
+        run: cat scripts/validation-versions >> "$GITHUB_OUTPUT"
+
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
         with:
-          version: v4.3.2
+          version: ${{ steps.pins.outputs.HELM_VERSION }}
 
       - name: Install kubeconform
         env:
-          KUBECONFORM_VERSION: "0.8.0"
-          KUBECONFORM_SHA256: "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883"
+          KUBECONFORM_VERSION: ${{ steps.pins.outputs.KUBECONFORM_VERSION }}
+          KUBECONFORM_SHA256: ${{ steps.pins.outputs.KUBECONFORM_SHA256 }}
         run: |
           archive="$RUNNER_TEMP/kubeconform.tar.gz"
           curl -fsSL \
@@ -44,17 +48,20 @@ jobs:
           sudo install kubeconform /usr/local/bin/
 
       - name: Install manifest-test dependencies
+        env:
+          PYYAML_VERSION: ${{ steps.pins.outputs.PYYAML_VERSION }}
+          UV_VERSION: ${{ steps.pins.outputs.UV_VERSION }}
         run: |
           if ! command -v just >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y just
           fi
-          python -m pip install --disable-pip-version-check PyYAML==6.0.3 uv==0.13.10
+          python -m pip install --disable-pip-version-check "PyYAML==$PYYAML_VERSION" "uv==$UV_VERSION"
 
       - name: Install PromQL test tool
         env:
-          PROMETHEUS_VERSION: "3.14.0"
-          PROMETHEUS_SHA256: "f665c6da19eb7ba399c915d30c7d9793c9b417bf8a749b504bc470678631478d"
+          PROMETHEUS_VERSION: ${{ steps.pins.outputs.PROMETHEUS_VERSION }}
+          PROMETHEUS_SHA256: ${{ steps.pins.outputs.PROMETHEUS_SHA256 }}
         run: |
           archive="$RUNNER_TEMP/prometheus.tar.gz"
           curl -fsSL \
