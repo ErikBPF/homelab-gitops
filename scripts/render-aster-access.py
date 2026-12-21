@@ -29,7 +29,15 @@ if len(raw) > 1048576:
     parser.error("policy exceeds 1 MiB")
 if hashlib.sha256(raw).hexdigest() != args.sha256:
     parser.error("policy digest mismatch")
-if not re.fullmatch(r"[\w./:-]+@sha256:(?!0{64})[0-9a-f]{64}", args.image):
+# Validate the full image name before copying it into the Deployment.
+label = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?"
+registry = rf"{label}(?:\.{label})*(?::[0-9]+)?"
+component = r"[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*"
+repository = rf"(?:{registry}/)?{component}(?:/{component})*"
+tag = r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}"
+pin = r"@sha256:(?!0{64})[0-9a-f]{64}"
+image = re.fullmatch(rf"({repository})(?::{tag})?{pin}", args.image)
+if not image or len(image[1]) > 255:
     parser.error("supply an immutable Aster image")
 if not args.uuid_claim.strip():
     parser.error("supply the verified OIDC UUID claim")

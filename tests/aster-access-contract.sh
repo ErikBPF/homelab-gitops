@@ -31,6 +31,16 @@ jq -e --arg editor "$editor" --arg sha "$digest" --arg image "$image" --rawfile 
 ' "$tmp/render.json" >/dev/null
 if render "$image" editors; then exit 1; fi
 if render registry.invalid/aster:latest; then exit 1; fi
+pin=${image#*@}
+render "registry.invalid:5000/team/aster:v1.2-rc1@$pin"
+for ref in https://registry.invalid/aster registry.invalid//aster registry.invalid/Aster registry.invalid/aster: registry.invalid/aster:bad:tag; do
+  if render "$ref@$pin" 2>"$tmp/error"; then
+    echo "accepted invalid image $ref" >&2
+    exit 1
+  fi
+  test ! -s "$tmp/render.json"
+  grep -q 'supply an immutable Aster image' "$tmp/error"
+done
 printf ' ' >> "$policy"
 if render "$image"; then exit 1; fi
 test ! -s "$tmp/render.json"
