@@ -63,9 +63,16 @@ retention/backup policy, existing destination, and unresolved activation gates.
 
 Run `BASE_SHA=origin/main just test` on a branch after fetching main. The base
 enables image policy checks for changed components. Without it, `just test`
-skips that check. Use Helm 4.3.2 and the tools pinned in the
-[validation workflow](.github/workflows/validate.yml). Validation downloads
-dependencies and renders charts locally. On Linux hosts already listening on
+skips that check. Local validation and CI share [version pins](scripts/validation-versions)
+for Helm, kubeconform, promtool, PyYAML and uv. The Linux x86_64
+[local wrapper](scripts/with-validation-tools.sh) also pins kubectl, yq and just.
+It needs Bash, curl,
+tar, coreutils, Python 3 with venv and pip, Git, Go and jq. Without just, run
+`BASE_SHA=origin/main scripts/with-validation-tools.sh scripts/validate.sh`.
+It checks binary downloads in `$XDG_CACHE_HOME/homelab-gitops` (default
+`~/.cache/homelab-gitops`), installs tools in a temporary environment, and
+isolates Helm state and kubeconfig. Validation downloads dependencies and
+renders charts locally. On Linux hosts already listening on
 port 6443, the replica test uses `ss`, `unshare` and `ip` to isolate its loopback
 API server. This requires unprivileged user namespaces.
 

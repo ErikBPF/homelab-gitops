@@ -83,5 +83,5 @@ for path in root.glob("*.yaml"):
 PY
 
 grep -Eq '^test:' "$root/justfile"
-grep -Fq 'scripts/validate.sh' "$root/justfile"
+grep -Fxq '    scripts/with-validation-tools.sh scripts/validate.sh' "$root/justfile"
 grep -Fq 'run: scripts/validate.sh' "$root/.github/workflows/validate.yml"
