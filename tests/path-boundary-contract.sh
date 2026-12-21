@@ -91,8 +91,11 @@ grep -Fq 'run: scripts/validate.sh' "$root/.github/workflows/validate.yml"
   cd "$root"
   export PYTHONHOME=foreign PYTHONPATH=foreign VIRTUAL_ENV=foreign
   export PIP_TARGET=foreign PIP_PREFIX=foreign UV_PROJECT_ENVIRONMENT=foreign
+  export PIP_USER=1 PIP_PYTHON=foreign PIP_ROOT=foreign PIP_CONFIG_FILE=foreign
   python3() {
     [[ -z ${PYTHONHOME-}${PYTHONPATH-}${VIRTUAL_ENV-}${PIP_TARGET-}${PIP_PREFIX-} ]]
+    [[ -z ${PIP_USER-}${PIP_PYTHON-}${PIP_ROOT-} ]]
+    [[ $PIP_CONFIG_FILE == /dev/null ]]
     [[ $UV_PROJECT_ENVIRONMENT == "$work/ha-tts" ]]
     exit 0
   }

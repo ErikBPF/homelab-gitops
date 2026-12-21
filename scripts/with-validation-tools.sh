@@ -7,7 +7,8 @@ work=$(mktemp -d)
 trap 'rm -r -- "$work"' EXIT
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/homelab-gitops
 mkdir -p "$cache"
-unset PYTHONHOME PYTHONPATH VIRTUAL_ENV PIP_TARGET PIP_PREFIX PIP_USER
+unset PYTHONHOME PYTHONPATH VIRTUAL_ENV PIP_TARGET PIP_PREFIX PIP_USER PIP_PYTHON PIP_ROOT
+export PIP_CONFIG_FILE=/dev/null
 export UV_PROJECT_ENVIRONMENT="$work/ha-tts"
 python3 -m venv "$work"
 export PATH="$work/bin:$PATH"
