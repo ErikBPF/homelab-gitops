@@ -7,6 +7,8 @@ work=$(mktemp -d)
 trap 'rm -r -- "$work"' EXIT
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/homelab-gitops
 mkdir -p "$cache"
+unset PYTHONHOME PYTHONPATH VIRTUAL_ENV PIP_TARGET PIP_PREFIX PIP_USER
+export UV_PROJECT_ENVIRONMENT="$work/ha-tts"
 python3 -m venv "$work"
 export PATH="$work/bin:$PATH"
 export HELM_CACHE_HOME="$work/helm/cache" HELM_CONFIG_HOME="$work/helm/config" HELM_DATA_HOME="$work/helm/data"

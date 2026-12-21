@@ -85,3 +85,16 @@ PY
 grep -Eq '^test:' "$root/justfile"
 grep -Fxq '    scripts/with-validation-tools.sh scripts/validate.sh' "$root/justfile"
 grep -Fq 'run: scripts/validate.sh' "$root/.github/workflows/validate.yml"
+
+# Stop at venv creation so this probe exercises caller isolation without downloads.
+(
+  cd "$root"
+  export PYTHONHOME=foreign PYTHONPATH=foreign VIRTUAL_ENV=foreign
+  export PIP_TARGET=foreign PIP_PREFIX=foreign UV_PROJECT_ENVIRONMENT=foreign
+  python3() {
+    [[ -z ${PYTHONHOME-}${PYTHONPATH-}${VIRTUAL_ENV-}${PIP_TARGET-}${PIP_PREFIX-} ]]
+    [[ $UV_PROJECT_ENVIRONMENT == "$work/ha-tts" ]]
+    exit 0
+  }
+  source scripts/with-validation-tools.sh
+)
