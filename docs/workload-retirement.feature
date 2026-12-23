@@ -10,3 +10,11 @@ Feature: Retire four Kepler applications without deleting stored data
     When their controllers and routes are retired
     Then the seven existing claims keep their identities and volume bindings
     And recovery secrets keep their identities and data
+
+  Scenario: Retire Langfuse without touching the LiteLLM corpus
+    Given the Discovery PostgreSQL backup contains the LiteLLM spend log
+    And the Langfuse callback and public route are disabled
+    When the Kepler root is rendered
+    Then the Langfuse namespace remains without a Langfuse Application
+    And LiteLLM remains registered
+    And retirement must preserve all five Langfuse claims and recovery secrets

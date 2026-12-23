@@ -32,7 +32,6 @@ spec:
         - https://prometheus.homelab.pastelariadev.com/-/healthy
         - https://loki.homelab.pastelariadev.com/
         - https://authentik.homelab.pastelariadev.com/-/health/live/
-        - https://langfuse.homelab.pastelariadev.com/api/public/health
         - https://changedetection.homelab.pastelariadev.com/
         - https://wazuh.homelab.pastelariadev.com/
 ---

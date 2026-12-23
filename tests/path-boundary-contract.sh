@@ -40,7 +40,7 @@ for name in ('authentik', 'monitoring'):
     assert all(dep['repository'] in expected for dep in chart['dependencies']), name
 PYTEST
 
-test "$(yq -r 'select(.metadata.name == "homelab") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "cognee,langfuse,litellm"
+test "$(yq -r 'select(.metadata.name == "homelab") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "cognee,litellm"
 test "$(yq -r 'select(.metadata.name == "home-services") | .spec.destinations[].namespace' "$projects" | sort | paste -sd, -)" = "changedetection,ha-history,ha-tts"
 
 if grep -R -l '^kind: Namespace$' "$root/apps/homelab" "$root/apps/home-services"; then
@@ -71,7 +71,7 @@ namespaces = {
     document["metadata"]["name"]
     for document in yaml.safe_load_all((root / "namespaces.yaml").read_text())
 }
-retired = {"immich", "karakeep", "mcp-echo", "openwebui"}
+retired = {"immich", "langfuse", "karakeep", "mcp-echo", "openwebui"}
 rendered = list(yaml.safe_load_all(subprocess.check_output(["kubectl", "kustomize", str(root)])))
 apps = {obj["metadata"]["name"] for obj in rendered if obj["kind"] == "Application"}
 assert {"litellm", "changedetection"} <= apps
