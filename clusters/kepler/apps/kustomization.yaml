@@ -8,14 +8,12 @@ resources:
   - cert-manager.yaml
   - changedetection.yaml
   - external-secrets.yaml
-  - immich.yaml
   - clickhouse-operator.yaml
   - csi-driver-nfs.yaml
   - keda.yaml
   - traefik.yaml
   - ha-history.yaml
   - ha-tts.yaml
-  - karakeep.yaml
   - langfuse.yaml
   - loki.yaml
   - monitoring.yaml
@@ -26,8 +24,6 @@ resources:
   - wazuh-backup-observer.yaml
   - cognee.yaml
   - litellm.yaml
-  - mcp-echo.yaml
-  - openwebui.yaml
   - unpoller.yaml
 
 # Every child Application syncs `main` automatically. Main is protected by the

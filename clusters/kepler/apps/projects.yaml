@@ -83,8 +83,6 @@ spec:
     - {server: https://kubernetes.default.svc, namespace: cognee}
     - {server: https://kubernetes.default.svc, namespace: langfuse}
     - {server: https://kubernetes.default.svc, namespace: litellm}
-    - {server: https://kubernetes.default.svc, namespace: mcp-echo}
-    - {server: https://kubernetes.default.svc, namespace: openwebui}
   clusterResourceWhitelist:
     - {group: "", kind: PersistentVolume}
   namespaceResourceWhitelist:
@@ -123,8 +121,6 @@ spec:
     - {server: https://kubernetes.default.svc, namespace: changedetection}
     - {server: https://kubernetes.default.svc, namespace: ha-history}
     - {server: https://kubernetes.default.svc, namespace: ha-tts}
-    - {server: https://kubernetes.default.svc, namespace: immich}
-    - {server: https://kubernetes.default.svc, namespace: karakeep}
   namespaceResourceWhitelist:
     - {group: "", kind: ConfigMap}
     - {group: "", kind: PersistentVolumeClaim}

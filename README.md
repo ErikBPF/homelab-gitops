@@ -1,5 +1,7 @@
 # homelab-gitops
 
+[Kepler workload retirement and retained data](docs/workload-retirement.md)
+
 > **SSOT role:** owns **non-media home-services and lab / prod-mimic Kubernetes
 > workloads** (Argo CD) on the Kepler k3s cluster. Consumes the k3s substrate
 > from desktop-nixos + secrets via ESO→OpenBao@Discovery.

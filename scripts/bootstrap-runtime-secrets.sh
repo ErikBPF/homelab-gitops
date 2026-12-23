@@ -18,9 +18,6 @@ trap cleanup EXIT
 random_hex() { openssl rand -hex "$2" >"$tmp/$1"; }
 random_b64() { openssl rand -base64 "$2" >"$tmp/$1"; }
 
-random_hex immich-db 24
-random_b64 karakeep-nextauth 32
-random_hex karakeep-meili 32
 random_b64 langfuse-salt 32
 random_hex langfuse-encryption 32
 random_b64 langfuse-nextauth 32
@@ -74,9 +71,6 @@ sign_cert dashboard '/CN=dashboard/O=Company/L=California/C=US' \
   'subjectAltName=DNS:dashboard,DNS:wazuh-dashboard,DNS:wazuh-dashboard.wazuh.svc,DNS:wazuh.homelab.pastelariadev.com'
 
 payload=$(jq -nc \
-  --rawfile immich_db "$tmp/immich-db" \
-  --rawfile karakeep_nextauth "$tmp/karakeep-nextauth" \
-  --rawfile karakeep_meili "$tmp/karakeep-meili" \
   --rawfile langfuse_salt "$tmp/langfuse-salt" \
   --rawfile langfuse_encryption "$tmp/langfuse-encryption" \
   --rawfile langfuse_nextauth "$tmp/langfuse-nextauth" \
@@ -106,8 +100,6 @@ payload=$(jq -nc \
   --rawfile internal_users "$tmp/internal_users.yml" \
   'def trim: sub("\\n$"; "");
    {secrets:[
-    {path:"home-services/immich",data:{DB_PASSWORD:($immich_db|trim)}},
-    {path:"home-services/karakeep",data:{NEXTAUTH_SECRET:($karakeep_nextauth|trim),MEILI_MASTER_KEY:($karakeep_meili|trim)}},
     {path:"lab/langfuse",data:{
       SALT:($langfuse_salt|trim),ENCRYPTION_KEY:($langfuse_encryption|trim),NEXTAUTH_SECRET:($langfuse_nextauth|trim),
       POSTGRES_USER:"postgres",POSTGRES_PASSWORD:($langfuse_postgres|trim),POSTGRES_DB:"langfuse",USERDB_USER:"langfuse",

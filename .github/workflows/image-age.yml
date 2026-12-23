@@ -32,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Keep the renderer aligned with validate.yml for Immich schema support.
+      # Keep the renderer aligned with validate.yml.
       - name: Load validation pins
         id: pins
         run: cat scripts/validation-versions >> "$GITHUB_OUTPUT"

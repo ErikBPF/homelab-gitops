@@ -33,7 +33,7 @@ install_tool() {
   chmod +x "$work/bin/$name"
 }
 
-# Helm 4.3.3 rejects the external schema reference used by bjw-s (Immich).
+# Helm 4.3.3 rejects the external schema reference used by bjw-s.
 install_tool helm "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" \
   "$HELM_SHA256" linux-amd64/helm
 helm_version=$("$work/bin/helm" version --template '{{.Version}}')

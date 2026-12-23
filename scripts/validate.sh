@@ -62,12 +62,8 @@ for contract in \
   tests/authentik-backup.py \
   tests/test_authentik_restore_drill.py \
   tests/changedetection-contract.sh \
-  tests/karakeep-contract.sh \
-  tests/immich-contract.sh \
   tests/langfuse-contract.sh \
   tests/litellm-contract.sh \
-  tests/mcp-echo-contract.sh \
-  tests/openwebui-contract.sh \
   tests/unpoller-contract.sh \
   tests/monitoring-contract.sh \
   tests/monitoring-dashboards.sh \
