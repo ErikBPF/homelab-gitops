@@ -5,6 +5,13 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 python3 - "$root" <<'PY'
 import json, pathlib, re, sys, yaml
+recovery = yaml.safe_load((pathlib.Path(sys.argv[1]) / 'platform/monitoring/files/alerting/recovery-rules.yaml').read_text())
+copies = [r for group in recovery['groups'] for r in group['rules'] if r['uid'] == 'discovery-postgres-recovery-stale']
+assert len(copies) == 1, "missing Discovery PostgreSQL recovery alert"
+expr = copies[0]['data'][0]['model']['expr']
+for task in ('postgres-copy-media', 'postgres-copy-orion', 'postgres-rehearsal'):
+    assert f'absent(discovery_postgres_last_success_seconds{{task="{task}"}})' in expr
+assert '108000' in expr and '777600' in expr
 rules = yaml.safe_load((pathlib.Path(sys.argv[1]) / 'platform/monitoring/files/alerting/rules.yaml').read_text())
 rule = next(rule for group in rules['groups'] for rule in group['rules'] if rule['uid'] == 'security-ssh-public-login')
 expression = next(item['model']['expr'] for item in rule['data'] if item['refId'] == 'A')
