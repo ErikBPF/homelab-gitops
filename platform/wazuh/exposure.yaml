@@ -6,7 +6,18 @@ spec:
   selector: {app: wazuh-manager, node-type: worker}
   ports:
     - {name: agents-events, protocol: TCP, port: 1514, targetPort: 1514, nodePort: 31514}
-    - {name: syslog, protocol: UDP, port: 5514, targetPort: 5514, nodePort: 30514}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: wazuh-syslog}
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local
+  selector: {app: wazuh-manager, node-type: worker}
+  ports:
+    - {name: syslog, protocol: UDP, port: 5514, targetPort: 5514, nodePort: 30515}
+    # Same local endpoint set and TCP probe as the worker readiness check.
+    - {name: readiness, protocol: TCP, port: 1514, targetPort: 1514, nodePort: 30516}
 ---
 apiVersion: v1
 kind: Service
