@@ -113,6 +113,41 @@ groups:
               datasource: {type: __expr__, uid: __expr__}
               conditions: [{evaluator: {type: gt, params: [0]}}]
 
+      - uid: discovery-postgres-recovery-stale
+        title: Discovery PostgreSQL copy or restore test overdue
+        condition: C
+        for: 20m
+        noDataState: Alerting
+        execErrState: KeepLast
+        annotations:
+          summary: "No recent success for {{ $labels.task }} on Discovery. Check the systemd journal, disk reserve and source snapshot size before retrying."
+        labels: {severity: warning}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 1800, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                (time() - max by (task) (discovery_postgres_last_success_seconds{task=~"postgres-copy-(media|orion)"}) >= bool 108000)
+                or (time() - max by (task) (discovery_postgres_last_success_seconds{task="postgres-rehearsal"}) >= bool 777600)
+                or absent(discovery_postgres_last_success_seconds{task="postgres-copy-media"})
+                or absent(discovery_postgres_last_success_seconds{task="postgres-copy-orion"})
+                or absent(discovery_postgres_last_success_seconds{task="postgres-rehearsal"})
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: {type: __expr__, uid: __expr__}
+              conditions: [{evaluator: {type: gt, params: [0]}}]
+
       - uid: restic-kepler-offsite-transport-failed
         title: Kepler offsite Restic transport failed
         condition: C
