@@ -16,16 +16,7 @@ cleanup() {
 trap cleanup EXIT
 
 random_hex() { openssl rand -hex "$2" >"$tmp/$1"; }
-random_b64() { openssl rand -base64 "$2" >"$tmp/$1"; }
 
-random_b64 langfuse-salt 32
-random_hex langfuse-encryption 32
-random_b64 langfuse-nextauth 32
-random_hex langfuse-postgres 32
-random_hex langfuse-redis 32
-random_hex langfuse-clickhouse 32
-random_hex langfuse-s3-access 10
-random_hex langfuse-s3-secret 20
 random_hex scrutiny-password 24
 random_hex scrutiny-token 32
 random_hex grafana-password 24
@@ -71,14 +62,6 @@ sign_cert dashboard '/CN=dashboard/O=Company/L=California/C=US' \
   'subjectAltName=DNS:dashboard,DNS:wazuh-dashboard,DNS:wazuh-dashboard.wazuh.svc,DNS:wazuh.homelab.pastelariadev.com'
 
 payload=$(jq -nc \
-  --rawfile langfuse_salt "$tmp/langfuse-salt" \
-  --rawfile langfuse_encryption "$tmp/langfuse-encryption" \
-  --rawfile langfuse_nextauth "$tmp/langfuse-nextauth" \
-  --rawfile langfuse_postgres "$tmp/langfuse-postgres" \
-  --rawfile langfuse_redis "$tmp/langfuse-redis" \
-  --rawfile langfuse_clickhouse "$tmp/langfuse-clickhouse" \
-  --rawfile s3_access "$tmp/langfuse-s3-access" \
-  --rawfile s3_secret "$tmp/langfuse-s3-secret" \
   --rawfile scrutiny_password "$tmp/scrutiny-password" \
   --rawfile scrutiny_token "$tmp/scrutiny-token" \
   --rawfile grafana_password "$tmp/grafana-password" \
@@ -100,13 +83,6 @@ payload=$(jq -nc \
   --rawfile internal_users "$tmp/internal_users.yml" \
   'def trim: sub("\\n$"; "");
    {secrets:[
-    {path:"lab/langfuse",data:{
-      SALT:($langfuse_salt|trim),ENCRYPTION_KEY:($langfuse_encryption|trim),NEXTAUTH_SECRET:($langfuse_nextauth|trim),
-      POSTGRES_USER:"postgres",POSTGRES_PASSWORD:($langfuse_postgres|trim),POSTGRES_DB:"langfuse",USERDB_USER:"langfuse",
-      REDIS_PASSWORD:($langfuse_redis|trim),CLICKHOUSE_PASSWORD:($langfuse_clickhouse|trim),
-      S3_ACCESS_KEY:($s3_access|trim),S3_SECRET_KEY:($s3_secret|trim),
-      SEAWEEDFS_S3_CONFIG:({identities:[{name:"langfuse",credentials:[{accessKey:($s3_access|trim),secretKey:($s3_secret|trim)}],actions:["Admin","Read","Write"]}]}|tojson)
-    }},
     {path:"platform/monitoring",data:{GRAFANA_ADMIN_USER:"admin",GRAFANA_ADMIN_PASSWORD:($grafana_password|trim),GRAFANA_SECRET_KEY:($grafana_key|trim)}},
     {path:"platform/scrutiny",data:{DOCKER_INFLUXDB_INIT_PASSWORD:($scrutiny_password|trim),DOCKER_INFLUXDB_INIT_ADMIN_TOKEN:($scrutiny_token|trim),SCRUTINY_WEB_INFLUXDB_TOKEN:($scrutiny_token|trim)}},
     {path:"platform/wazuh/indexer-certs",data:{"node.pem":$indexer_cert,"node-key.pem":$indexer_key,"root-ca.pem":$root_ca,"admin.pem":$admin_cert,"admin-key.pem":$admin_key,"filebeat.pem":$filebeat_cert,"filebeat-key.pem":$filebeat_key}},

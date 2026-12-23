@@ -50,3 +50,21 @@ control plane. Identity checks do not prove a successful restore.
 For an authorized recovery, restore the entire GitOps change through review.
 Check retained claims, Secret adoption and store access before allowing
 child sync. Restore public routes separately after application health checks.
+
+## Langfuse
+
+The recovery revision for this separate retirement is `bba3b32`. Keep Discovery
+PostgreSQL and Kepler LiteLLM running. Verify a complete backup stream including
+the LiteLLM spend log, disable the Discovery callbacks and route, then verify
+that the Langfuse Application has no finalizers before root reconciliation.
+
+Record all five bound claims, volumes and Secret identities before the change.
+Require ownerless claims and Retain on StatefulSet deletion and scaling.
+After root removes the child Application, remove only its ingress, web and
+worker, then its Redis, SeaweedFS and PostgreSQL controllers. Orphan the
+ClickHouseCluster and KeeperCluster dependents to retain operator credentials.
+Remove the orphaned StatefulSets after checking claim retention again. Orphan
+the five ExternalSecret targets. Keep all Secrets, PVCs, PVs, the namespace,
+default-deny and Vault data. Remove retired services, service accounts,
+configuration and the runtime allow policy. Stop on inventory or ownership
+drift. Compare retained state with the baseline before closing recovery.
