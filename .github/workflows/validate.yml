@@ -25,7 +25,7 @@ jobs:
 
       # Helm 4.3.3 rejects the external $ref in bjw-s common values.schema.json
       # ("external schema $ref resolution is not supported"). Pin until upstream
-      # supports it; bump after checking immich and other bjw-s consumers.
+      # supports it; bump after checking remaining chart consumers.
       - name: Load validation pins
         id: pins
         run: cat scripts/validation-versions >> "$GITHUB_OUTPUT"

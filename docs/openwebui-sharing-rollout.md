@@ -1,5 +1,7 @@
 # OpenWebUI persisted sharing correction
 
+> Historical instructions for OpenWebUI and MCP Echo. Both services are retired on Kepler. See [retirement](workload-retirement.md).
+
 **Status:** source/runbook prepared; production correction and acceptance pending.
 
 `ENABLE_COMMUNITY_SHARING=false` supplies the default for

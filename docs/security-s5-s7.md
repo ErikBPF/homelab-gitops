@@ -1,5 +1,7 @@
 # HTTPS callbacks, diagnostics and scanning
 
+> Historical instructions for OpenWebUI and MCP Echo. Both services are retired on Kepler. See [retirement](workload-retirement.md).
+
 S5 preserves SWAG's existing public TLS and redirect ownership. OpenWebUI ingress TLS stays disabled because SWAG terminates the browser connection.
 
 ## Ordered HTTPS rollout
@@ -10,7 +12,7 @@ S5 preserves SWAG's existing public TLS and redirect ownership. OpenWebUI ingres
 
 If login fails, retain both IdP callbacks and revert the consumer values to the previous working revision. Keep a verified recovery session; do not rotate the client secret as part of URL alignment. No live IdP or frontend URL rollout occurred without the existing config-manager credential.
 
-MCP echo redacts credential-shaped header names in HTTP JSON and MCP JSON/SSE results. Query strings are omitted from request logs; bodies remain omitted. Harmless identity headers and repeated header order are preserved. This is a diagnostic allow-through service: do not send secrets under arbitrary non-credential names. Verify with `bash tests/mcp-echo-contract.sh`.
+MCP echo redacts credential-shaped header names in HTTP JSON and MCP JSON/SSE results. Query strings are omitted from request logs; bodies remain omitted. Harmless identity headers and repeated header order are preserved. This is a diagnostic allow-through service: do not send secrets under arbitrary non-credential names. The historical contract is available at `15b2e021:tests/mcp-echo-contract.sh`.
 
 ## S7 scanner
 

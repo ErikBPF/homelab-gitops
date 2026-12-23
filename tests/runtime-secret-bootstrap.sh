@@ -5,8 +5,6 @@ script=scripts/bootstrap-runtime-secrets.sh
 test -x "$script"
 
 for path in \
-  home-services/immich \
-  home-services/karakeep \
   lab/langfuse \
   platform/monitoring \
   platform/scrutiny \
@@ -21,8 +19,13 @@ for path in \
   grep -Fq "$path" "$script"
 done
 
+if grep -Eq 'home-services/(immich|karakeep)' "$script"; then
+  echo 'retired services must not receive new credentials' >&2
+  exit 1
+fi
+
 for key in \
-  DB_PASSWORD NEXTAUTH_SECRET MEILI_MASTER_KEY \
+  NEXTAUTH_SECRET \
   ENCRYPTION_KEY SALT POSTGRES_PASSWORD REDIS_PASSWORD CLICKHOUSE_PASSWORD \
   S3_ACCESS_KEY S3_SECRET_KEY SEAWEEDFS_S3_CONFIG \
   DOCKER_INFLUXDB_INIT_ADMIN_TOKEN SCRUTINY_WEB_INFLUXDB_TOKEN \

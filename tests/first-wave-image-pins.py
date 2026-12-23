@@ -11,8 +11,6 @@ COMPONENTS = (
     "apps/home-services/changedetection",
     "apps/home-services/ha-history",
     "apps/home-services/ha-tts",
-    "apps/home-services/immich",
-    "apps/home-services/karakeep",
     "apps/homelab/langfuse",
     "platform/cert-manager",
     "platform/clickhouse-operator",

@@ -68,6 +68,12 @@ trap 'rm -f "$render"' EXIT
 helm template loki "$root/platform/loki" >"$render"
 python3 "$root/scripts/check-first-wave-resources.py" "$render"
 helm template monitoring "$root/platform/monitoring" >"$render"
+targets=$(yq -rN 'select(.kind == "Probe" and .metadata.name == "user-facing-https") | .spec.targets.staticConfig.static[]' "$render")
+grep -Fq 'https://changedetection.homelab.' <<<"$targets"
+if grep -Eq 'https://(immich|bookmarks|openwebui)\.' <<<"$targets"; then
+  echo 'retired services must not be probed' >&2
+  exit 1
+fi
 yq -e 'select(.kind == "PodMonitor" and .metadata.name == "eso-readiness")' "$render" | python3 -c '
 import sys, yaml
 monitor = yaml.safe_load(sys.stdin)

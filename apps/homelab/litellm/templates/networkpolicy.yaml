@@ -12,10 +12,7 @@ spec:
   podSelector:
     matchLabels: {app.kubernetes.io/name: litellm}
   policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: openwebui}}
-      ports: [{protocol: TCP, port: {{ .Values.service.port }}}]
+  ingress: []
   egress:
     - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}

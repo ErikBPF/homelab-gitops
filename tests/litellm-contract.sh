@@ -18,6 +18,7 @@ else
 fi
 
 helm template litellm "$app" >"$render"
+test "$(yq -rN 'select(.kind == "NetworkPolicy" and .metadata.name == "allow-litellm") | .spec.ingress | length' "$render")" = 0
 if grep -Eq '^kind: ClusterRole(Binding)?$' "$render"; then
   echo 'LiteLLM rendered cluster-wide RBAC outside the platform lane' >&2
   exit 1
