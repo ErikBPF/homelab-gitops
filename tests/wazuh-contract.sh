@@ -38,10 +38,27 @@ if grep -En 'privileged: true|increase-the-vm-max-map-count' "$render"; then
   exit 1
 fi
 
-for tuple in 'wazuh-agent-ingest TCP 1514 31514' 'wazuh-registration TCP 1515 31515' 'wazuh-agent-ingest UDP 5514 30514'; do
+for tuple in 'wazuh-agent-ingest TCP 1514 31514' 'wazuh-registration TCP 1515 31515' 'wazuh-syslog UDP 5514 30515' 'wazuh-syslog TCP 1514 30516'; do
   read -r service protocol port node_port <<<"$tuple"
   yq -e "select(.kind == \"Service\" and .metadata.name == \"$service\") | .spec.type == \"NodePort\" and (.spec.ports[] | select(.protocol == \"$protocol\" and .port == $port and .nodePort == $node_port))" "$render" >/dev/null
 done
+
+yq -o=json 'select(.kind == "Service")' "$render" | jq -es '
+  map({key: .metadata.name, value: .spec}) | from_entries |
+  .["wazuh-syslog"] as $udp |
+  $udp.externalTrafficPolicy == "Local" and
+  $udp.selector == {"app":"wazuh-manager","node-type":"worker"} and
+  ($udp.ports | all(.port == .targetPort)) and
+  ([.["wazuh-agent-ingest"], .["wazuh-registration"]] |
+    all((.externalTrafficPolicy // "Cluster") == "Cluster" and (.ports | length == 1)))
+' >/dev/null
+yq -o=json 'select(.kind == "NetworkPolicy" and .metadata.name == "allow-runtime")' "$render" |
+  jq -e '[.spec.ingress[] | select(any(.ports[]?; .protocol == "UDP" and .port == 5514)) |
+    .from[]] == [{"ipBlock":{"cidr":"10.250.0.1/32"}}]' >/dev/null
+yq -r 'select(.metadata.name == "wazuh-conf") | .data["worker.conf"]' "$render" |
+  python3 -c 'import sys, xml.etree.ElementTree as ET
+root = ET.fromstring("<root>" + sys.stdin.read() + "</root>")
+assert [e.text for e in root.findall(".//remote[connection=\"syslog\"]/allowed-ips")] == ["10.250.0.1"]'
 
 for secret in indexer-certs dashboard-certs wazuh-api-cred wazuh-authd-pass wazuh-cluster-key dashboard-cred indexer-cred; do
   test "$(yq -r "select(.kind == \"ExternalSecret\" and .spec.target.name == \"$secret\") | .spec.secretStoreRef.name" "$render")" = vault-platform

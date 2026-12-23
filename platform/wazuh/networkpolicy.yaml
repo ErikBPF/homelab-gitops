@@ -19,7 +19,9 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traefik}}
       ports: [{protocol: TCP, port: 5601}]
     - from: [{ipBlock: {cidr: 0.0.0.0/0}}]
-      ports: [{protocol: TCP, port: 1514}, {protocol: TCP, port: 1515}, {protocol: UDP, port: 5514}]
+      ports: [{protocol: TCP, port: 1514}, {protocol: TCP, port: 1515}]
+    - from: [{ipBlock: {cidr: 10.250.0.1/32}}]
+      ports: [{protocol: UDP, port: 5514}]
   egress:
     - to: [{podSelector: {}}]
     - to:
