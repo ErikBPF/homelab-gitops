@@ -30,6 +30,7 @@ closing. An OOM/authentication event leaving its lookback window does not undo i
 | Kubernetes node/PVC/job/deployment/StatefulSet/HPA | Scheduling, storage or workload capacity degraded; `desktop-nixos` for substrate, workload owner for application | Use the Rule's cluster, namespace and object identity for `kubectl describe` and recent events. For HPA, inspect desired replicas and scaling conditions; being at maximum alone does not prove unsatisfied demand. |
 | Argo application unhealthy/out of sync | Deployment unhealthy or desired/live drift; application's owning repo | Inspect application health/sync status and its diff. If dependencies fail, check ExternalSecret conditions and SecretStore readiness before workload changes. Never sync unexplained differences or print Secret data. |
 | Kubernetes Alloy OOM/restart/readiness/backlog/retries, etcd metrics missing | Telemetry delivery or cluster observability degraded; `homelab-gitops` for monitoring, `desktop-nixos` for substrate | Check monitoring pod status/events, scrape health and queue trends. Confirm whether an OOM is a new event or retained termination reason. Keep telemetry failures distinct from workload outages. |
+| Unexpected SSH login on Orion | Critical for root, password or external source. High for an unexpected account or key. Warning for a known identity from a different internal address. | Check the five-minute count and method, then inspect source, account and fingerprint privately in Grafana. Confirm key rotations against desktop-nixos before changing the expected combinations. |
 | Journal delivery failures, SSH burst/non-whitelisted login | Security visibility loss or authentication event; host security owner `desktop-nixos`, legacy Discovery diagnostics `servarr` | Follow the notification's security runbook; inspect authorized journal/Loki data privately. Do not post IPs, usernames, fingerprints, log lines or credentials to Discord or audit evidence. |
 | Prometheus/Loki datasource health, Grafana delivery failures | Detection or notification path degraded; `homelab-gitops` | Check datasource/pod health and notification history privately. A Discord-delivery alert uses the same path that may be broken; verify the independent Vanguard dead-man and operator inventory. |
 | Cognee API/PVC/backup | API unavailable, storage pressure or expired backup evidence; `homelab-gitops` | Inspect Cognee deployment/events, volume capacity and backup CronJob/Job history. ConfigMap creation time alone does not prove restorable data. Use the existing isolated restore procedure. |
@@ -39,6 +40,20 @@ revision, rule UID/title, class, timestamps, delivery/recovery result and owner;
 omit credentials and raw security-event values. Source-render tests cannot prove
 Discord receipt or operator usefulness. Those require a staffed, bounded
 firing/resolved delivery check.
+
+## Orion SSH
+
+The [Orion login rule](../platform/monitoring/files/alerting/rules.yaml) evaluates
+successful public-key and password logins every minute. Each count covers five
+minutes for one source, account, method and key. Overlapping windows can include
+the same login. Check the rule history for the private fields before escalating.
+An external address is a reason to investigate, not proof of public exposure.
+
+For a backup alert, check the Discovery copy and restore jobs and the forced
+command on Orion. For a builder alert, check the originating build host and its
+assigned key. For operator access, confirm the source and session with the
+account owner. A source or a key alone cannot suppress an alert. Never add an
+entire subnet to silence an individual client.
 
 ## Gateway health
 

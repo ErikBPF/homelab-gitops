@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"text/template"
@@ -13,6 +14,7 @@ import (
 type alert struct {
 	Status                                  string
 	Labels, Annotations                     map[string]string
+	Values                                  map[string]float64
 	StartsAt, EndsAt                        time.Time
 	GeneratorURL, DashboardURL, ValueString string
 }
@@ -72,6 +74,21 @@ func TestDiscordMessage(t *testing.T) {
 			t.Errorf("message contains %q", forbidden)
 		}
 	}
+	ssh := firing
+	summary := template.Must(template.New("summary").Parse("{{$labels := .}}" + orionField(t, ".annotations.summary")))
+	var text bytes.Buffer
+	if err := summary.Execute(&text, map[string]string{"ssh_reason": "unexpected source"}); err != nil {
+		t.Fatal(err)
+	}
+	ssh.Annotations = map[string]string{"event_class": orionField(t, ".annotations.event_class"), "summary": text.String()}
+	ssh.Values = map[string]float64{"B": 3}
+	ssh.Labels = map[string]string{"host": "orion", "severity": "warning", "auth_method": "publickey", "source_ip": "SECRET_IP", "ssh_user": "SECRET_USER", "fingerprint": "SECRET_FP"}
+	message = render("homelab.discord.message", alerts{ssh})
+	for _, want := range []string{"orion", "warning", "unexpected source", "publickey", "3 in 5m", "[Rule]"} {
+		if !strings.Contains(message, want) || strings.Contains(message, "SECRET_") {
+			t.Fatalf("unsafe or incomplete SSH notification, expected %q", want)
+		}
+	}
 	if title := render("homelab.discord.title", alerts{firing, resolved}); !strings.Contains(title, "FIRING (1)") || !strings.Contains(title, "RESOLVED (1)") {
 		t.Errorf("mixed title: %s", title)
 	}
@@ -126,5 +143,80 @@ func TestDiscordMessage(t *testing.T) {
 	message = render("homelab.discord.message", many)
 	if len(message) > 4096 || len(render("homelab.discord.title", many)) > 256 {
 		t.Errorf("source title/runbook exceed Discord bounds: message=%d", len(message))
+	}
+}
+
+func orionField(t *testing.T, path string) string {
+	t.Helper()
+	out, err := exec.Command("yq", "-er", `.groups[].rules[] | select(.uid == "security-orion-ssh-login") | `+path, "../platform/monitoring/files/alerting/rules.yaml").CombinedOutput()
+	if err != nil {
+		t.Fatalf("missing Orion rule %s: %s", path, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+func TestOrionSSH(t *testing.T) {
+	expr := orionField(t, ".data[0].model.expr")
+	for _, part := range []string{`{source="journal",host="orion"}`, `|~ "^Accepted (publickey|password) for "`, `| ssh_reason != "expected"`, "[5m]"} {
+		if !strings.Contains(expr, part) {
+			t.Fatalf("missing %s", part)
+		}
+	}
+	body := strings.Split(expr, "`")
+	if len(body) != 5 {
+		t.Fatalf("expected parser and identity template in %s", expr)
+	}
+	parser := regexp.MustCompile(body[1])
+	identity := template.Must(template.New("identity").Parse(body[3]))
+	label := orionField(t, ".labels.severity")
+	if strings.Contains(label, "$labels") {
+		t.Fatal("file provisioning can interpolate severity variables")
+	}
+	severity := template.Must(template.New("severity").Funcs(template.FuncMap{"match": regexp.MatchString}).Parse(label))
+	const backup = "svc-discovery-orion-pgbackup"
+	const key = "SHA256:OkFKD67Vz/Uma1LHTN829GQ5wKOzdPm2d2i/SiW2T6o"
+	const admin = "SHA256:dlP1RdOO0EGo0EG2wj4E4xdE0E4W9oZdnKj3Zlb8anI"
+	const builder = "SHA256:yN35MzSBBHtltRVeH+3ycr5PFAULXZCwDmC1QQfQeCc"
+	for _, c := range []struct{ user, ip, key, want string }{
+		{backup, "100.103.52.100", key, "expected"},
+		{backup, "100.103.52.101", key, "warning"},
+		{backup, "100.103.52.100", admin, "high"},
+		{"other", "100.103.52.100", key, "high"},
+		{"nix-ssh", "192.168.10.245", builder, "expected"},
+		{"nix-ssh", "192.168.10.210", builder, "warning"},
+		{"nix-ssh", "192.168.10.210", "SHA256:Ixft/lqjUKkRnz2x/Y6DN0OTIHm3djakcxG7G6kDlQs", "expected"},
+		{"erik", "100.90.113.117", admin, "expected"},
+		{"erik", "192.168.10.245", "SHA256:unknown", "high"},
+		{"erik", "10.0.0.2", admin, "warning"},
+		{"erik", "100.128.0.1", admin, "critical"},
+		{"erik", "2001:db8::1", admin, "critical"},
+		{"root", "192.168.10.245", admin, "critical"},
+		{backup, "100.103.52.100", "", "critical"},
+		{backup, "100.103.52.100", "missing", "high"},
+	} {
+		method, suffix := "publickey", ": ED25519 "+c.key
+		if c.key == "missing" {
+			suffix = ""
+		} else if c.key == "" {
+			method, suffix = "password", ""
+		}
+		line := "Accepted " + method + " for " + c.user + " from " + c.ip + " port 1234 ssh2" + suffix
+		fields := map[string]string{}
+		for i, value := range parser.FindStringSubmatch(line) {
+			fields[parser.SubexpNames()[i]] = value
+		}
+		var result bytes.Buffer
+		if err := identity.Execute(&result, fields); err != nil {
+			t.Fatal(err)
+		}
+		if result.String() != "expected" {
+			fields["ssh_reason"] = result.String()
+			result.Reset()
+			if err := severity.Execute(&result, map[string]any{"Labels": fields}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if result.String() != c.want {
+			t.Errorf("%s from %s: got %q, want %s", c.user, c.ip, result.String(), c.want)
+		}
 	}
 }

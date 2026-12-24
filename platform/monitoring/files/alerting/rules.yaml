@@ -2372,7 +2372,62 @@ groups:
               instant: true
               queryType: instant
               datasource: {type: loki, uid: loki}
-              expr: 'sum by (host, source_ip, ssh_user, auth_method, fingerprint) (count_over_time({source="journal"} |~ "Accepted (publickey|password)" !~ "query=|security-ssh-public-login|count_over_time" | regexp "Accepted (?P<auth_method>publickey|password) for (?P<ssh_user>[^ ]+) from (?P<source_ip>[^ ]+) port [^ ]+ ssh2(?:: [^ ]+ (?P<fingerprint>SHA256:[^ ]+))?" | source_ip !~ "^(192\\.168\\.10\\.147|192\\.168\\.10\\.200|192\\.168\\.10\\.205|100\\.107\\.225\\.13|fd7a:115c:a1e0::d53b:e10e|192\\.168\\.10\\.210|100\\.76\\.140\\.121|100\\.66\\.253\\.15|fd7a:115c:a1e0::113b:fd0f|192\\.168\\.10\\.245|127\\.0\\.0\\.1|::1)$" | fingerprint !~ "^(SHA256:dlP1RdOO0EGo0EG2wj4E4xdE0E4W9oZdnKj3Zlb8anI|SHA256:JHKSkDkCbnAot\\+p6FEx8g2frKyl0VQxaXgOaOFhOcyE|SHA256:SPUVdLfcMHe7ANHnPT1uF\\+/8HzzpSn6M81ydw\\+RvQD4)$" [5m]))'
+              expr: 'sum by (host, source_ip, ssh_user, auth_method, fingerprint) (count_over_time({source="journal",host!="orion"} |~ "Accepted (publickey|password)" !~ "query=|security-ssh-public-login|count_over_time" | regexp "Accepted (?P<auth_method>publickey|password) for (?P<ssh_user>[^ ]+) from (?P<source_ip>[^ ]+) port [^ ]+ ssh2(?:: [^ ]+ (?P<fingerprint>SHA256:[^ ]+))?" | source_ip !~ "^(192\\.168\\.10\\.147|192\\.168\\.10\\.200|192\\.168\\.10\\.205|100\\.107\\.225\\.13|fd7a:115c:a1e0::d53b:e10e|192\\.168\\.10\\.210|100\\.76\\.140\\.121|100\\.66\\.253\\.15|fd7a:115c:a1e0::113b:fd0f|192\\.168\\.10\\.245|127\\.0\\.0\\.1|::1)$" | fingerprint !~ "^(SHA256:dlP1RdOO0EGo0EG2wj4E4xdE0E4W9oZdnKj3Zlb8anI|SHA256:JHKSkDkCbnAot\\+p6FEx8g2frKyl0VQxaXgOaOFhOcyE|SHA256:SPUVdLfcMHe7ANHnPT1uF\\+/8HzzpSn6M81ydw\\+RvQD4)$" [5m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: {type: __expr__, uid: __expr__}
+              conditions: [{evaluator: {type: gt, params: [0]}}]
+
+      - uid: security-orion-ssh-login
+        title: Unexpected SSH login on Orion
+        condition: C
+        for: 0s
+        isPaused: false
+        noDataState: OK
+        execErrState: KeepLast
+        annotations:
+          summary: "SSH login · {{ $labels.ssh_reason }}"
+          event_class: orion_ssh_login
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/alerting.md#orion-ssh
+        labels:
+          category: security
+          # Treat addresses outside local, private and tailnet ranges as external.
+          severity: >-
+            {{ if or (eq .Labels.ssh_user "root") (eq .Labels.auth_method "password")
+            (and (ne .Labels.source_ip "::1") (not (match `(?i)^(10[.]|127[.]|169[.]254[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|192[.]168[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)` .Labels.source_ip))) }}critical{{ else if eq .Labels.ssh_reason "unexpected source" }}warning{{ else }}high{{ end }}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              instant: true
+              queryType: instant
+              datasource: {type: loki, uid: loki}
+              expr: >-
+                sum by (host, source_ip, ssh_user, auth_method, fingerprint, ssh_reason) (
+                  count_over_time({source="journal",host="orion"}
+                  |~ "^Accepted (publickey|password) for "
+                  | regexp `^Accepted (?P<auth_method>publickey|password) for (?P<ssh_user>[^ ]+) from (?P<source_ip>[^ ]+) port [0-9]+ ssh2(?:: [^ ]+ (?P<fingerprint>SHA256:[^ ]+))?`
+                  | label_format ssh_reason=`{{ if eq .ssh_user "root" }}root access
+                    {{- else if eq .auth_method "password" }}password access
+                    {{- else if and (eq .ssh_user "svc-discovery-orion-pgbackup") (eq .fingerprint "SHA256:OkFKD67Vz/Uma1LHTN829GQ5wKOzdPm2d2i/SiW2T6o") -}}
+                      {{ if eq .source_ip "100.103.52.100" }}expected{{ else }}unexpected source{{ end }}
+                    {{- else if and (eq .ssh_user "nix-ssh") (eq .fingerprint "SHA256:yN35MzSBBHtltRVeH+3ycr5PFAULXZCwDmC1QQfQeCc") -}}
+                      {{ if eq .source_ip "192.168.10.245" }}expected{{ else }}unexpected source{{ end }}
+                    {{- else if and (eq .ssh_user "nix-ssh") (eq .fingerprint "SHA256:Ixft/lqjUKkRnz2x/Y6DN0OTIHm3djakcxG7G6kDlQs") -}}
+                      {{ if eq .source_ip "192.168.10.210" }}expected{{ else }}unexpected source{{ end }}
+                    {{- else if and (eq .ssh_user "erik") (eq .fingerprint "SHA256:dlP1RdOO0EGo0EG2wj4E4xdE0E4W9oZdnKj3Zlb8anI") -}}
+                      {{ if eq .source_ip "192.168.10.245" "100.90.113.117" "100.107.225.13" "192.168.10.200" "192.168.10.220" }}expected{{ else }}unexpected source{{ end }}
+                    {{- else }}unexpected account or key{{ end }}`
+                  | ssh_reason != "expected" [5m]))
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}

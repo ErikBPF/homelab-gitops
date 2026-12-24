@@ -14,6 +14,7 @@ for task in ('postgres-copy-media', 'postgres-copy-orion', 'postgres-rehearsal')
 assert '108000' in expr and '777600' in expr
 rules = yaml.safe_load((pathlib.Path(sys.argv[1]) / 'platform/monitoring/files/alerting/rules.yaml').read_text())
 rule = next(rule for group in rules['groups'] for rule in group['rules'] if rule['uid'] == 'security-ssh-public-login')
+assert 'host!="orion"' in rule["data"][0]["model"]["expr"], "fleet rule must exclude Orion"
 expression = next(item['model']['expr'] for item in rule['data'] if item['refId'] == 'A')
 literal = re.search(r'source_ip !~ ("(?:[^"\\]|\\.)*")', expression).group(1)
 allowlist = json.loads(literal)
