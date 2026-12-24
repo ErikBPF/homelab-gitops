@@ -22,6 +22,10 @@ templates:
       {{- with or .Labels.host .Labels.instance }} · **{{ printf "%.60s" . }}**{{ end }}
       {{- with .Labels.datasource_uid }} · {{ printf "%.40s" . }}{{ end }}
       {{ if eq .Status "resolved" }}Previous condition: {{ end }}{{ with .Annotations.summary }}{{ printf "%.300s" . }}{{ if gt (len .) 300 }}…{{ end }}{{ else }}Summary unavailable; inspect rule evaluation.{{ end }}
+      {{- if eq .Annotations.event_class "orion_ssh_login" }}
+      {{- if eq .Labels.auth_method "publickey" }} · publickey{{ else if eq .Labels.auth_method "password" }} · password{{ end }}
+      {{- with .Values.B }} · {{ printf "%.0f" . }} in 5m{{ end }}
+      {{- end }}
       {{- if not .StartsAt.IsZero }} · since {{ .StartsAt.UTC.Format "2006-01-02 15:04 MST" }}{{ end }}
       {{- if and (eq .Status "resolved") (not .EndsAt.IsZero) }} · ended {{ .EndsAt.UTC.Format "2006-01-02 15:04 MST" }}{{ end }}
       {{- end }}
