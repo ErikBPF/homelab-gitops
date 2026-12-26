@@ -30,3 +30,30 @@ rule state after sync. Reverting the rule requires adding its UID to
 
 Enrollment trust ownership and the S06/S07 boundary are recorded in
 [the Wazuh enrollment trust receipt](../platform/wazuh/ENROLLMENT-TRUST.md).
+
+## UniFi ingestion
+
+A level 3 Wazuh receipt (rule 100110) records that the worker recognized a
+UniFi OS, Network or Protect CEF header from Kepler. The rule omits the raw
+message and limits repeated matches to one per minute. The existing Alloy
+shipper uses the event timestamp. The receipt does not count traffic, prove
+complete delivery or classify the event.
+
+Grafana checks `sum(count_over_time({job="wazuh-alerts",rule_id="100110"}[15m])) or vector(0)`
+every minute. Zero for five consecutive minutes pages the incidents channel.
+Allow about 20 minutes after the last event. A quiet appliance can also trigger
+the alert. Check Loki health independently if evaluation errors occur.
+
+1. Check that UniFi is sending CEF to Kepler on UDP 5514. The old nginx route
+   to 30514 cannot reach the local Service. Confirm wazuh-syslog owns the socket.
+2. Check the ready worker EndpointSlice, its local TCP probe on 30516 and UDP
+   forwarding to 30515. TCP reachability alone cannot prove syslog ingestion.
+3. Look for a fresh rule 100110 in the worker's alerts.json. If present but
+   missing in Loki, inspect the worker Alloy sidecar and Loki ingestion. Keep
+   raw event archiving disabled.
+4. Verify a new receipt and a healthy, normal Grafana evaluation before closing.
+   The alert should remain active if the new Kepler relay has not booted yet.
+
+The ConfigMap uses a subPath mount. Roll the worker after future XML changes.
+For rollback retire the alert UID in deleteRules and remove the mount and file
+together. Worker replacement briefly disconnects agents.

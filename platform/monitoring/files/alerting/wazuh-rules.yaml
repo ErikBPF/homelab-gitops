@@ -50,3 +50,35 @@ groups:
               datasource: {type: __expr__, uid: __expr__}
               conditions:
                 - evaluator: {type: gt, params: [0]}
+
+      - uid: wazuh-unifi-ingestion-silent
+        title: UniFi syslog ingestion silent
+        condition: C
+        for: 5m
+        noDataState: Alerting
+        execErrState: KeepLast
+        annotations:
+          summary: "No UniFi CEF receipt reached Loki through Wazuh in the last 15 minutes. Check the gateway, Kepler relay and Wazuh worker."
+          runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/wazuh-monitoring.md#unifi-ingestion
+        labels: {severity: critical, category: security, host: kepler}
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: loki
+            model:
+              refId: A
+              instant: true
+              queryType: instant
+              datasource: {type: loki, uid: loki}
+              expr: 'sum(count_over_time({job="wazuh-alerts",rule_id="100110"}[15m])) or vector(0)'
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: {type: __expr__, uid: __expr__}
+              conditions: [{evaluator: {type: lt, params: [1]}}]

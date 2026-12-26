@@ -13,6 +13,7 @@ configMapGenerator:
     files:
       - master.conf=upstream/wazuh_managers/wazuh_conf/master.conf
       - worker.conf=config/worker.conf
+      - unifi.xml=config/unifi.xml
   - name: wazuh-alerts-alloy
     files: [config.alloy=config/alloy-alerts.alloy]
   - name: dashboard-conf

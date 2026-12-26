@@ -84,3 +84,30 @@ grep -Fq 'kubernetes.io/metadata.name: wazuh' "$policy"
 # The peer must be the manager pods, not the whole Wazuh namespace.
 grep -Fq 'podSelector: {matchLabels: {app: wazuh-manager}}' "$policy"
 grep -Fq 'port: 8080' "$policy"
+
+# A dedicated rule ID proves receipt at the worker, independent of agent traffic.
+yq -e 'select(.kind == "StatefulSet" and .metadata.name == "wazuh-manager-worker") |
+  .spec.template.spec.containers[] | select(.name == "wazuh-manager") |
+  .volumeMounts[] | select(.name == "config" and .subPath == "unifi.xml" and
+    .mountPath == "/var/ossec/ruleset/rules/100110-unifi.xml" and .readOnly == true)' "$render" >/dev/null
+yq -r 'select(.kind == "ConfigMap" and .metadata.name == "wazuh-conf") | .data["unifi.xml"]' "$render" |
+  python3 -c 'import re, sys, xml.etree.ElementTree as ET
+rule = ET.parse(sys.stdin).find("rule")
+assert rule.attrib == {"id":"100110", "level":"3", "ignore":"60"}
+assert rule.findtext("options") == "no_full_log"
+for field in ("location", "match"):
+    assert rule.find(field).get("type") == "pcre2"
+assert re.fullmatch(rule.findtext("location"), "10.250.0.1")
+assert not re.search(rule.findtext("location"), "10.250.0.10")
+pattern = rule.findtext("match")
+for product in ("Network", "Protect", "OS"):
+    for prefix in ("CEF:", ""):
+        assert re.search(pattern, prefix + "0|Ubiquiti|UniFi " + product + "|1|2|test|3|")
+assert not re.search(pattern, "CEF:0|Other|UniFi OS|1|2|test|3|")'
+
+yq -o=json '.groups[].rules[] | select(.uid == "wazuh-unifi-ingestion-silent")' \
+  "$root/platform/monitoring/files/alerting/wazuh-rules.yaml" | jq -e '
+  .for == "5m" and .noDataState == "Alerting" and .labels.severity == "critical" and
+  .data[0].datasourceUid == "loki" and
+  .data[0].model.expr == "sum(count_over_time({job=\"wazuh-alerts\",rule_id=\"100110\"}[15m])) or vector(0)" and
+  .data[2].model.conditions[0].evaluator == {"type":"lt","params":[1]}' >/dev/null
