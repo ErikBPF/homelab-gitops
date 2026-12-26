@@ -1,0 +1,8 @@
+<group name="unifi,syslog,">
+  <rule id="100110" level="3" ignore="60">
+    <location type="pcre2">^10\.250\.0\.1$</location>
+    <match type="pcre2">^(?:CEF:)?0\|Ubiquiti\|UniFi (?:OS|Network|Protect)\|</match>
+    <description>UniFi CEF received from the Kepler relay</description>
+    <options>no_full_log</options>
+  </rule>
+</group>
