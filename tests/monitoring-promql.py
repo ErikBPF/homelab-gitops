@@ -47,7 +47,7 @@ growth = "security-observation-growth"
 reader_uid = "approle-reader-expiry"
 clock_uid = "approle-collector-failed"
 deadline = 'homelab_approle_expiry_seconds{instance="discovery",reader="%s"}'
-required = ("kepler-reader", "endeavour-reader", "harbor-kepler", "harbor-endeavour", "harbor-discovery")
+required = ("kepler-reader", "endeavour-reader", "harbor-kepler", "harbor-endeavour", "harbor-discovery", "harbor-challenger")
 fresh = {deadline % name: 600 + 20*86400 for name in required}
 fresh[deadline % "github"] = 0
 assert reader_uid in all_rules and clock_uid in all_rules, "missing credential alerts"
@@ -71,7 +71,8 @@ for name in required:
 clock = 'homelab_approle_collection_seconds{instance="discovery"}'
 ids = 'homelab_approle_ids{instance="discovery",reader="%s"}'
 alert_case(clock_uid, "required lookup failed", {clock: 599, ids % "harbor-kepler": -1}, 1)
-alert_case(clock_uid, "optional lookup failed", {clock: 599, ids % "harbor-challenger": -1}, 0)
+alert_case(clock_uid, "Challenger lookup failed", {clock: 599, ids % "harbor-challenger": -1}, 1)
+alert_case(clock_uid, "optional lookup failed", {clock: 599, ids % "github": -1}, 0)
 alert_case(clock_uid, "absent", {}, 1)
 alert_case(clock_uid, "future", {clock: 601}, 1)
 alert_case(clock_uid, "fresh", {clock: 599}, 0)
