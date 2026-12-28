@@ -42,15 +42,51 @@ def alert_case(uid, name, metrics, expected, *, minutes=10):
 # Every expected report must fail independently even with nine fresh neighbours.
 health = "security-observation-unhealthy"
 growth = "security-observation-growth"
+# Credential inventory is independent of service health. No optional role pages.
+reader_uid = "approle-reader-expiry"
+clock_uid = "approle-collector-failed"
+deadline = 'homelab_approle_expiry_seconds{instance="discovery",reader="%s"}'
+required = ("kepler-reader", "endeavour-reader", "harbor-kepler", "harbor-endeavour", "harbor-discovery")
+fresh = {deadline % name: 600 + 20*86400 for name in required}
+fresh[deadline % "github"] = 0
+assert reader_uid in all_rules and clock_uid in all_rules, "missing credential alerts"
+alert_case(reader_uid, "healthy", fresh, 0)
+alert_case(reader_uid, "all absent", {}, 1)
+for name in required:
+    key = deadline % name
+    alert_case(reader_uid, "missing " + name, {k: v for k, v in fresh.items() if k != key}, 1)
+    for stage, days in enumerate((14, 10, 7, 3, 0), 1):
+        alert_case(reader_uid, f"{name} due {days}", {**fresh, key: 600 + days*86400}, 1)
+        tests.append({
+            "name": f"{name} stage {stage}", "interval": "1m",
+            "input_series": [{"series": k, "values": f"{v}+0x10"}
+                             for k, v in {**fresh, key: 600 + days*86400}.items()],
+            "promql_expr_test": [{
+                "expr": "max(" + all_rules[reader_uid]["data"][0]["model"]["expr"] + ")",
+                "eval_time": "10m", "exp_samples": [{"labels": "{}", "value": stage}],
+            }],
+        })
+    alert_case(reader_uid, "unknown " + name, {**fresh, key: 0}, 1)
+clock = 'homelab_approle_collection_seconds{instance="discovery"}'
+ids = 'homelab_approle_ids{instance="discovery",reader="%s"}'
+alert_case(clock_uid, "required lookup failed", {clock: 599, ids % "harbor-kepler": -1}, 1)
+alert_case(clock_uid, "optional lookup failed", {clock: 599, ids % "harbor-challenger": -1}, 0)
+alert_case(clock_uid, "absent", {}, 1)
+alert_case(clock_uid, "future", {clock: 601}, 1)
+alert_case(clock_uid, "fresh", {clock: 599}, 0)
+alert_case(clock_uid, "stale", {clock: 1}, 1, minutes=1441)
 alert_dir = root / "platform/monitoring/files/alerting"
 policy = yaml.safe_load((alert_dir / "policies.yaml").read_text())["policies"][0]
 contacts = yaml.safe_load((alert_dir / "contactpoints.yaml").read_text())["contactPoints"]
 assert policy["receiver"] == "discord"
 assert any(c["name"] == "discord" and r["uid"] == "discord-incidents" and r["type"] == "discord"
            for c in contacts for r in c["receivers"])
-for uid in (health, growth):
+for uid in (health, growth, clock_uid, reader_uid):
     rule = all_rules[uid]
-    assert rule["labels"] == {"severity": "warning", "category": "security"}
+    expected_labels = {"severity": "warning", "category": "security"}
+    if uid == reader_uid:
+        expected_labels["stage"] = "{{ $values.B.Value }}"
+    assert rule["labels"] == expected_labels
     assert rule["for"] == "5m" and "notification_settings" not in rule
     for route in policy["routes"]:
         assert route["object_matchers"] in ([["severity", "=", "critical"]], [["severity", "=", "info"]])

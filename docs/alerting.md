@@ -265,3 +265,20 @@ leave Grafana evaluating the missing-report rule after publication stops.
 3. Only after both rules are gone, stop Discovery publication and restore
    the previous Kepler package. If either UID remains or verification fails,
    keep publishing and investigate provisioning.
+
+## AppRole credential review
+
+Deploy only after [the Discovery collector](https://github.com/ErikBPF/homelab-iac/pull/237)
+has fresh series and all five required aliases have been confirmed. Reader
+warnings go through the existing security Discord route. Stage changes alter
+the alert label. Stages 1 through 4 start at 14, 10, 7 and 3 days. Stage 5
+means expired or unverified. Verify the installed generation privately before
+taking action. Unused IDs may have earlier deadlines. No alert authorizes
+a credential change. Endeavour and Challenger currently share a Harbor reader.
+
+The separate collector warning covers missing, future or stale poll time
+(over 24 hours) and required lookup errors. Optional roles remain inventory
+only. Query errors follow the shared datasource policy. Run the two scenarios
+in platform/monitoring/credential-expiry.feature with tests/monitoring-promql.py.
+Retire approle-reader-expiry and approle-collector-failed with deleteRules
+before withdrawing the collector.
