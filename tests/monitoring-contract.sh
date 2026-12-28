@@ -224,3 +224,5 @@ for uid in homelab-iac-drift-execution-health homelab-iac-drift-delivery-health 
   test "$(yq -r ".groups[].rules[] | select(.uid == \"$uid\") | .labels.severity" "${alert_files[@]}")" = warning
 done
 test "$(yq -r '.groups[] | select(.name == "homelab-iac-drift-health") | .rules | length' "$root/platform/monitoring/files/alerting/rules.yaml")" = 4
+
+python3 "$root/tests/kepler-storage.py"
