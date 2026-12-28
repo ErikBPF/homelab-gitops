@@ -120,15 +120,16 @@ groups:
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
                 min by (reader) (
-                  (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(discovery|endeavour|kepler)"} <= bool time()+1209600)
-                  + (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(discovery|endeavour|kepler)"} <= bool time()+864000)
-                  + (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(discovery|endeavour|kepler)"} <= bool time()+604800)
-                  + (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(discovery|endeavour|kepler)"} <= bool time()+259200)
-                  + (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(discovery|endeavour|kepler)"} <= bool time()+0)
+                  (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(challenger|discovery|endeavour|kepler)"} <= bool time()+1209600)
+                  + (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(challenger|discovery|endeavour|kepler)"} <= bool time()+864000)
+                  + (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(challenger|discovery|endeavour|kepler)"} <= bool time()+604800)
+                  + (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(challenger|discovery|endeavour|kepler)"} <= bool time()+259200)
+                  + (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(challenger|discovery|endeavour|kepler)"} <= bool time()+0)
                   or 5 * absent(homelab_approle_expiry_seconds{instance="discovery",reader="kepler-reader"})
                   or 5 * absent(homelab_approle_expiry_seconds{instance="discovery",reader="endeavour-reader"})
                   or 5 * absent(homelab_approle_expiry_seconds{instance="discovery",reader="harbor-kepler"})
                   or 5 * absent(homelab_approle_expiry_seconds{instance="discovery",reader="harbor-endeavour"})
+                  or 5 * absent(homelab_approle_expiry_seconds{instance="discovery",reader="harbor-challenger"})
                   or 5 * absent(homelab_approle_expiry_seconds{instance="discovery",reader="harbor-discovery"})
                 )
           - *reduce
@@ -151,7 +152,7 @@ groups:
               instant: true
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
-                max(homelab_approle_ids{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(discovery|endeavour|kepler)"} < bool 0) > 0
+                max(homelab_approle_ids{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(challenger|discovery|endeavour|kepler)"} < bool 0) > 0
                 or absent(homelab_approle_collection_seconds{instance="discovery"})
                 or (homelab_approle_collection_seconds{instance="discovery"} > bool time())
                 + (homelab_approle_collection_seconds{instance="discovery"} < bool time()-86400)
