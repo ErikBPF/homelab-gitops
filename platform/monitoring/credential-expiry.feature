@@ -10,3 +10,9 @@ Feature: Discord receives credential review warnings
     Given the observer stops publishing
     When the timestamp disappears, is in the future or exceeds one day
     Then Discord receives a collector failure
+
+  Scenario: Distinguish overlapping IDs from installed expiry
+    Given several IDs for one required reader
+    When its earliest listed deadline enters the review window
+    Then the alert identifies multiple IDs without assuming which is installed
+    And missing count evidence cannot silence the deadline
