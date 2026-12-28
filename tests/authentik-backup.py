@@ -106,7 +106,7 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(spec['schedule'], '0 0,12 * * *')
         self.assertEqual(spec['timeZone'], 'Etc/UTC')
         self.assertEqual(spec['concurrencyPolicy'], 'Forbid')
-        self.assertEqual(spec['startingDeadlineSeconds'], 300)
+        self.assertEqual(spec['startingDeadlineSeconds'], 3600)
         self.assertEqual(spec['jobTemplate']['spec']['activeDeadlineSeconds'], 600)
         pod = spec['jobTemplate']['spec']['template']['spec']
         self.assertFalse(pod['automountServiceAccountToken'])

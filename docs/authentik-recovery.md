@@ -55,7 +55,7 @@ offsite-retrieved bundle and a successful isolated run.
 ## Producer and deployment
 
 `just backup-authentik` invokes the deployed CronJob once. Scheduled dumps start
-at 00:00 and 12:00 UTC, with a five-minute start deadline and ten-minute execution
+at 00:00 and 12:00 UTC, with a one-hour start deadline and ten-minute execution
 limit. The producer connects directly to PostgreSQL without Kubernetes API
 credentials, publishes checksummed bundles atomically, and retains 14 days of
 completed staging under `/fast/k8s/authentik-backups`. The NFS-backed PV is Retain
@@ -68,7 +68,8 @@ dump or publishing a bundle; the dump itself is not retried.
 
 Prepare the owner-only directory through Desktop before reconciling the chart.
 The existing Servarr Restic transport runs locally at 00:20/12:20 UTC and offsite
-at 00:40/12:40 UTC. It rejects bundles two hours old or older. Grafana warns at
+at 00:40/12:40 UTC. Each tier retries one hour later and skips a source already
+recorded as successful for that tier. It rejects bundles two hours old or older. Grafana warns at
 18 hours of offsite source age and marks the accepted target breached at 24 hours;
 missing evidence also alerts. It measures dump start time, not upload time.
 
