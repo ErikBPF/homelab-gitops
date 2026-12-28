@@ -4,6 +4,7 @@
 Run: nix shell nixpkgs#prometheus.cli --command python3 tests/monitoring-promql.py
 """
 from pathlib import Path
+from string import Template
 import subprocess
 import tempfile
 
@@ -84,9 +85,13 @@ assert any(c["name"] == "discord" and r["uid"] == "discord-incidents" and r["typ
 for uid in (health, growth, clock_uid, reader_uid):
     rule = all_rules[uid]
     expected_labels = {"severity": "warning", "category": "security"}
+    labels = rule["labels"].copy()
     if uid == reader_uid:
+        # File provisioning expands environment variables in labels before
+        # Grafana renders the alert. Model an unset "values" variable.
+        labels["stage"] = Template(labels["stage"]).substitute(values="")
         expected_labels["stage"] = "{{ $values.B.Value }}"
-    assert rule["labels"] == expected_labels
+    assert labels == expected_labels, labels
     assert rule["for"] == "5m" and "notification_settings" not in rule
     for route in policy["routes"]:
         assert route["object_matchers"] in ([["severity", "=", "critical"]], [["severity", "=", "info"]])

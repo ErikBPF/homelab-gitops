@@ -109,7 +109,7 @@ groups:
           summary: '{{ $labels.reader }} review stage {{ $values.B.Value }}. Stages 1–4 mean 14, 10, 7 or 3 days left. Stage 5 means expired or unknown. Verify the deployed generation before acting.'
         labels:
           <<: *security
-          stage: '{{ $values.B.Value }}'
+          stage: '{{ $$values.B.Value }}'
         data:
           - refId: A
             relativeTimeRange: {from: 600, to: 0}
