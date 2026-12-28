@@ -135,6 +135,7 @@ for script in scripts/bootstrap-cognee-runtime.sh scripts/cognee-backup.sh scrip
   test -x "$script"
 done
 grep -Fq 'bootstrap-cognee-runtime:' justfile
+bash tests/cognee-bootstrap.sh
 grep -Fq 'cognee-backup:' justfile
 grep -Fq 'cognee-restore-drill' justfile
 grep -Fq 'pg_isready -h 127.0.0.1' scripts/cognee-restore-drill.sh
