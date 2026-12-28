@@ -29,7 +29,7 @@ for fault in ("healthy", "stale", "wrong", "missing", "frozen"):
     inputs = {'kepler_storage_collection_timestamp_seconds{instance="kepler"}':
               ("55000" if fault == "frozen" else "57599") + "x960"}
     for node in ("cp-1", "cp-2", "cp-3"):
-        problem = fault if node == "cp-2" else None
+        problem = fault if node == "cp-1" else (None if fault == "missing" else "missing")
         if problem == "missing":
             continue
         labels = f'{{instance="kepler",node="{node}"}}'
@@ -40,17 +40,17 @@ for fault in ("healthy", "stale", "wrong", "missing", "frozen"):
 for operation in ("wal_fsync", "backend_commit"):
     for latency in (0.005, 0.015, 0.1):
         buckets = {
-            f'etcd_disk_{operation}_duration_seconds_bucket{{instance="cp-2",job="etcd",le="{le}"}}':
+            f'etcd_disk_{operation}_duration_seconds_bucket{{instance="cp-1",job="etcd",le="{le}"}}':
             "0+100x960" if float(le) >= latency else "0x960"
             for le in ("0.005", "0.015", "0.1", "+Inf")
         }
         threshold = 0.010 if operation == "wal_fsync" else 0.025
-        check("kepler-etcd-" + operation.replace("_", "-"), buckets, latency > threshold, '{instance="cp-2"}')
+        check("kepler-etcd-" + operation.replace("_", "-"), buckets, latency > threshold, '{instance="cp-1"}')
 
 for changes in (1, 2):
     check("kepler-etcd-leader", {
-        f'etcd_server_leader_changes_seen_total{{job="etcd",instance="cp-{i}"}}':
-        f"0x954 {changes}x5" for i in (1, 2, 3)
+        f'etcd_server_leader_changes_seen_total{{job="etcd",instance="cp-1"}}':
+        f"0x954 {changes}x5"
     }, changes == 2)
 
 with tempfile.TemporaryDirectory() as tmp:

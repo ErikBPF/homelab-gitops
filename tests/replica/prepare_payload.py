@@ -15,7 +15,7 @@ import yaml
 from check_payload import IMAGE, SINK, check_payload, check_tls_payload
 from tls_fixture import CASES, PHASES, SCRAPES, target_port, tls_config
 
-SOURCE_SHA256 = "995ee316a76f4c34b01c659aa356cf8029fd159579a529f219416274c30dddcc"
+SOURCE_SHA256 = "5889e71cd6520b6a6395d6a3078f6ac8b83e5ff126c3a45afbe31b9831491f54"
 
 
 def check_artifacts(chart, pins):

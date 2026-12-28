@@ -72,7 +72,7 @@ groups:
         execErrState: KeepLast
         labels: {severity: critical}
         annotations:
-          summary: "Check the storage collector and all three virtiofsd roots on bulk-pool/data. Each member needs a snapshot within 15h."
+          summary: "Check the storage collector and the cp-1 virtiofsd root on bulk-pool/data. cp-1 needs a snapshot within 15h."
         data:
           - refId: A
             relativeTimeRange: {from: 900, to: 0}
@@ -83,10 +83,10 @@ groups:
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
                 (count(count by (node) (
-                  (kepler_etcd_snapshot_backing_ok{instance="kepler",node=~"cp-[123]"} == 1)
+                  (kepler_etcd_snapshot_backing_ok{instance="kepler",node="cp-1"} == 1)
                   and on (node) (time() - kepler_etcd_snapshot_timestamp_seconds{instance="kepler"} < 54000)
                   and on () (time() - kepler_storage_collection_timestamp_seconds{instance="kepler"} < 900)
-                )) or vector(0)) < bool 3
+                )) or vector(0)) < bool 1
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
@@ -117,7 +117,7 @@ groups:
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
                 histogram_quantile(0.99, sum by (instance, le) (
-                  rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="etcd",instance=~"cp-[123]"}[5m])
+                  rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="etcd",instance="cp-1"}[5m])
                 )) > bool 0.01
           - refId: B
             datasourceUid: __expr__
@@ -149,7 +149,7 @@ groups:
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
                 histogram_quantile(0.99, sum by (instance, le) (
-                  rate(etcd_disk_backend_commit_duration_seconds_bucket{job="etcd",instance=~"cp-[123]"}[5m])
+                  rate(etcd_disk_backend_commit_duration_seconds_bucket{job="etcd",instance="cp-1"}[5m])
                 )) > bool 0.025
           - refId: B
             datasourceUid: __expr__
@@ -180,7 +180,7 @@ groups:
               instant: true
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
-                max(increase(etcd_server_leader_changes_seen_total{job="etcd",instance=~"cp-[123]"}[15m])) > bool 1.5
+                max(increase(etcd_server_leader_changes_seen_total{job="etcd",instance="cp-1"}[15m])) > bool 1.5
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
