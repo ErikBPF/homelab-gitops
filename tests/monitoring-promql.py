@@ -70,6 +70,26 @@ for name in required:
     alert_case(reader_uid, "unknown " + name, {**fresh, key: 0}, 1)
 clock = 'homelab_approle_collection_seconds{instance="discovery"}'
 ids = 'homelab_approle_ids{instance="discovery",reader="%s"}'
+scenario = "Distinguish overlapping IDs from installed expiry"
+assert (root / "platform/monitoring/credential-expiry.feature").read_text().count("Scenario: " + scenario) == 1
+reader = all_rules[reader_uid]
+summary = reader["annotations"]["summary"]
+assert "{{ if gt .Value 1.0 }}Multiple IDs listed." in summary, scenario
+assert "Earliest listed" in summary and "installed" in summary and "$values.D" in summary, scenario
+counts = next(item["model"] for item in reader["data"] if item["refId"] == "D")
+assert counts["instant"]
+for count in (None, -1, 1, 4):
+    metrics = {**fresh, deadline % "harbor-kepler": 600 + 7*86400}
+    if count is not None:
+        metrics[ids % "harbor-kepler"] = count
+    alert_case(reader_uid, f"overlap count {count}", metrics, 1)
+    tests.append({
+        "name": f"reader count {count}", "interval": "1m",
+        "input_series": [{"series": k, "values": str(v)} for k, v in metrics.items()],
+        "promql_expr_test": [{"expr": counts["expr"], "eval_time": "0m",
+            "exp_samples": [] if count is None else [
+                {"labels": '{reader="harbor-kepler"}', "value": count}]}],
+    })
 alert_case(clock_uid, "required lookup failed", {clock: 599, ids % "harbor-kepler": -1}, 1)
 alert_case(clock_uid, "Challenger lookup failed", {clock: 599, ids % "harbor-challenger": -1}, 1)
 alert_case(clock_uid, "optional lookup failed", {clock: 599, ids % "github": -1}, 0)
