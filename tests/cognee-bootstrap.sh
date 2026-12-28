@@ -41,7 +41,7 @@ run() { scripts/bootstrap-cognee-runtime.sh <<<fixture; }
 scenario='Bootstrap preserves registry identities'
 grep -Fq "Scenario: $scenario" scripts/bootstrap-cognee-runtime.feature
 jq -n '{data:{metadata:{version:7},data:{POSTGRES_PASSWORD:"original",extra:"keep",
-  HARBOR_DOCKERCONFIGJSON:({auths:{"harbor.homelab.pastelariadev.com":{auth:"fixture"}}}|tojson)}}}' > "$dir/current"
+  HARBOR_DOCKERCONFIGJSON:({auths:{"harbor.homelab.pastelariadev.com":{auth:("fixture:password"|@base64)}}}|tojson)}}}' > "$dir/current"
 cp "$dir/current" "$dir/start"
 run
 run
@@ -60,8 +60,13 @@ done
 jq 'del(.data.data.HARBOR_DOCKERCONFIGJSON)' "$dir/start" > "$dir/current"
 if run; then exit 1; fi
 test "$(wc -l < "$dir/events")" -eq 1
-jq '.data.data.HARBOR_DOCKERCONFIGJSON |= (fromjson | .auths[].auth = "   " | tojson)' "$dir/start" > "$dir/current"
-if run; then echo "accepted blank registry authentication" >&2; exit 1; fi
+# Invalid alphabet, missing separator, empty username, empty password.
+for bad in '   ' 'not-base64!' 'Zml4dHVyZQ==' 'OnBhc3M=' 'dXNlcjo='; do
+  jq --arg bad "$bad" '.data.data.HARBOR_DOCKERCONFIGJSON |= (fromjson | .auths[].auth = $bad | tojson)' \
+    "$dir/start" > "$dir/current"
+  if run; then echo "accepted malformed registry authentication" >&2; exit 1; fi
+  test "$(wc -l < "$dir/events")" -eq 1
+done
 cp "$dir/start" "$dir/current"
 touch "$dir/conflict"
 if run; then exit 1; fi

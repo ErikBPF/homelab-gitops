@@ -25,10 +25,13 @@ remote_main() (
   status=$(curl -q -sS --noproxy '*' -o "$dir/current" -w '%{http_code}' --header @"$dir/header" "$endpoint")
   [ "$status" = 200 ] || { echo "Provision the Cognee pull configuration first" >&2; return 1; }
   jq -e '
+    def valid_auth:
+      . as $encoded | @base64d |
+      (@base64 == $encoded) and test("^[^:[:space:]]+:[^[:space:]]+$");
     .data.metadata.version as $v |
     ($v | type == "number" and . > 0 and . == floor) and
     (.data.data.HARBOR_DOCKERCONFIGJSON | fromjson |
-      .auths["harbor.homelab.pastelariadev.com"].auth | type == "string" and test("[^[:space:]]"))
+      .auths["harbor.homelab.pastelariadev.com"].auth | valid_auth)
   ' "$dir/current" >/dev/null 2>&1 || { echo "Invalid Cognee version or pull configuration" >&2; return 1; }
 
   # Do not regenerate a database credential from a partial runtime record.
