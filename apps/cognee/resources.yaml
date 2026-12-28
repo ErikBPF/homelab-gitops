@@ -35,7 +35,7 @@ spec:
     deletionPolicy: Retain
     template: { type: kubernetes.io/dockerconfigjson }
   data:
-    # ponytail: reuse the library robot for this canary; provision pull-only if retained.
+    # Provision the pull configuration separately before bootstrapping application settings.
     - secretKey: .dockerconfigjson
       remoteRef: { key: lab/cognee, property: HARBOR_DOCKERCONFIGJSON }
 ---
