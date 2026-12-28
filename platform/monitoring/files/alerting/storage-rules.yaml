@@ -165,7 +165,7 @@ groups:
       - uid: kepler-etcd-leader
         title: Kepler etcd leader instability
         condition: C
-        for: 2m
+        for: 0s
         noDataState: Alerting
         execErrState: KeepLast
         labels: {severity: warning}

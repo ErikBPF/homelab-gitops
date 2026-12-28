@@ -13,7 +13,7 @@ cases = []
 def check(uid, series, fires, labels="{}"):
     assert uid in rules, uid
     rule = rules[uid]
-    assert rule["for"] == {"kepler-etcd-snapshot": "5m", "kepler-etcd-leader": "2m"}.get(uid, "10m")
+    assert rule["for"] == {"kepler-etcd-snapshot": "5m", "kepler-etcd-leader": "0s"}.get(uid, "10m")
     models = {d["refId"]: d["model"] for d in rule["data"]}
     assert rule["condition"] == "C" and rule["noDataState"] == "Alerting"
     assert models["C"]["conditions"][0]["evaluator"] == {"type": "gt", "params": [0]}
@@ -55,5 +55,17 @@ for changes in (1, 2):
 
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "kepler.yaml"
-    path.write_text(yaml.safe_dump({"tests": cases}))
+    # The second election is visible for just one evaluation before the first ages out.
+    leader = rules["kepler-etcd-leader"]
+    alert = {"alert": "Elections", "expr": "(" + leader["data"][0]["model"]["expr"] + ") > 0",
+             "for": leader["for"]}
+    (path.parent / "rules.yaml").write_text(yaml.safe_dump(
+        {"groups": [{"name": "etcd", "interval": "1m", "rules": [alert]}]}))
+    cases.append({
+        "interval": "1m",
+        "input_series": [{"series": 'etcd_server_leader_changes_seen_total{job="etcd",instance="cp-1"}',
+                          "values": "0 1x12 2x3"}],
+        "alert_rule_test": [{"eval_time": "14m", "alertname": "Elections", "exp_alerts": [{}]}],
+    })
+    path.write_text(yaml.safe_dump({"rule_files": ["rules.yaml"], "tests": cases}))
     subprocess.run(["promtool", "test", "rules", str(path)], check=True)
