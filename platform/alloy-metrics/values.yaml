@@ -214,8 +214,6 @@ alloy:
         prometheus.scrape "etcd" {
           targets = [
             { "__address__" = "10.250.0.11:2381", "instance" = "cp-1" },
-            { "__address__" = "10.250.0.12:2381", "instance" = "cp-2" },
-            { "__address__" = "10.250.0.13:2381", "instance" = "cp-3" },
           ]
           job_name        = "etcd"
           scrape_interval = "30s"
