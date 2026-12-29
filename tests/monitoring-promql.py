@@ -40,6 +40,15 @@ def alert_case(uid, name, metrics, expected, *, minutes=10):
     })
 
 
+etcd = "k8s-etcd-targets-missing"
+cp1 = 'up{job="etcd",cluster="homelab",instance="cp-1"}'
+alert_case(etcd, "only cp-1 is required", {cp1: 1}, 0)
+alert_case(etcd, "cp-1 down", {cp1: 0}, 1)
+alert_case(etcd, "missing scrape", {}, 1)
+alert_case(etcd, "wrong server or cluster", {
+    cp1.replace("cp-1", "cp-2"): 1, cp1.replace("homelab", "other"): 1,
+}, 1)
+
 # Every expected report must fail independently even with nine fresh neighbours.
 health = "security-observation-unhealthy"
 growth = "security-observation-growth"
