@@ -215,13 +215,18 @@ age and health separately. Reports present includes stale results.
 | Warning after five minutes | First checks |
 | --- | --- |
 | Security observation missing or unhealthy | Check Alloy textfile scrape errors and the named report. Daily scans expire after 30 hours, history after eight days, OpenBao after two hours and Harbor after eight hours. Future timestamps also fail. |
+| Harbor robot expiry in the security observation warning | Check the Security observation dashboard and private Discovery inventory. Each fresh category reports the number of enabled robots due within seven days, expired or missing a reliable deadline. Verify the consumer and deadline privately before rotation. |
 | Unreviewed Gitleaks matches increased or changed | Compare the private receipt with the preceding scan for the same repository and cadence. Inspect suspected matches privately. Never paste values into alerts or tickets. |
 
 Kepler's ClamAV findings, bad definitions and collection failures need
 investigation even when the unreviewed count is unchanged. Private Servarr
 uses a local ref. Check its upstream freshness separately. Discovery covers
 OpenBao error and policy activity and Harbor expiry. Quiet audit windows
-do not prove log delivery. Never-expiring robots remain visible.
+do not prove log delivery. Never-expiring robots remain visible on the dashboard without an expiry
+warning. A stale or missing Harbor report triggers the generic warning.
+Discord receives counts and categories only. Robot names and credentials
+stay private. The Discord template displays up to four firing instances per
+group. Open the linked Grafana rule for all categories during a wider outage.
 
 The existing count comparison covers increases above the last hour's minimum.
 Kepler also reports the last increase or equal-count change from a comparable

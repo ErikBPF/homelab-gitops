@@ -125,6 +125,36 @@ reports = {f'homelab_observation_{key}{{{labels}}}': value for labels in targets
            for key, value in (("healthy", 1), ("timestamp_seconds", 599))}
 alert_case(health, "all fresh", reports, 0)
 alert_case(health, "all missing", {}, 1)
+
+scenario = "Harbor robot deadlines explain the Discord warning"
+assert (root / "platform/monitoring/credential-expiry.feature").read_text().count("Scenario: " + scenario) == 1
+harbor = 'instance="discovery",source="harbor"'
+stamp = f'homelab_observation_timestamp_seconds{{{harbor}}}'
+status = f'homelab_observation_healthy{{{harbor}}}'
+other = 'instance="discovery",source="openbao"'
+counts = {f'homelab_observation_robots{{{harbor},expiry="{bucket}",job="node"}}': value
+          for bucket, value in (("expired", 1), ("due", 3), ("unknown", 2), ("never", 4), ("later", 8))}
+buckets = [(harbor + f',expiry="{k}"', n) for k, n in (("due", 3), ("expired", 1), ("unknown", 2))]
+for case, changes, expected in [
+    ("multiple deadlines", {status: 0}, buckets),
+    ("counts override healthy", {}, buckets),
+    ("other report still fires", {status: 0, f'homelab_observation_healthy{{{other}}}': 0}, buckets + [(other, 1)]),
+    ("stale", {stamp: 599 - 8*3600}, [(harbor, 1)]),
+    ("future", {stamp: 601}, [(harbor, 1)]),
+    ("missing timestamp", {stamp: None}, [(harbor, 1)]),
+    ("missing status", {status: None}, [(harbor, 1)]),
+]:
+    tests.append({
+        "name": f"{scenario} - {case}", "interval": "1m",
+        "input_series": [{"series": k, "values": f"{v}+0x10"}
+                         for k, v in {**reports, **counts, **changes}.items() if v is not None],
+        "promql_expr_test": [{
+            "expr": all_rules[health]["data"][0]["model"]["expr"], "eval_time": "10m",
+            "exp_samples": [{"labels": "{" + labels + "}", "value": n} for labels, n in expected],
+        }],
+    })
+alert_case(health, "only later and unlimited", {**reports, **{
+    key: val if '"later"' in key or '"never"' in key else 0 for key, val in counts.items()}}, 0)
 for labels, hours in targets.items():
     status = f'homelab_observation_healthy{{{labels}}}'
     stamp = f'homelab_observation_timestamp_seconds{{{labels}}}'

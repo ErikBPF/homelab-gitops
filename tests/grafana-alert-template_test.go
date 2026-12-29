@@ -63,6 +63,35 @@ func TestDiscordMessage(t *testing.T) {
 		}
 		return out.String()
 	}
+	source, err = exec.Command("yq", "-er", `.groups[].rules[] | select(.uid == "security-observation-unhealthy") | .annotations.summary`, "../platform/monitoring/files/alerting/observation-rules.yaml").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	observation := template.Must(template.New("observation").Parse("{{$labels := .Labels}}{{$values := .Values}}" + string(source)))
+	for expiry, want := range map[string]string{
+		"due":     "Harbor robot expiry (due) — 3 affected. Seven days or less remain.",
+		"expired": "Harbor robot expiry (expired) — 3 affected.",
+		"unknown": "Harbor robot expiry (unknown) — 3 affected.",
+		"":        "Check the harbor report and its collection time.",
+	} {
+		a := firing
+		a.Labels = map[string]string{"source": "harbor", "robot": "PRIVATE"}
+		if expiry != "" {
+			a.Labels["expiry"] = expiry
+		}
+		var rendered bytes.Buffer
+		err := observation.Execute(&rendered, map[string]any{
+			"Labels": a.Labels, "Values": map[string]any{"B": map[string]int{"Value": 3}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.Annotations = map[string]string{"summary": rendered.String()}
+		got := render("homelab.discord.message", alerts{a})
+		if !strings.Contains(got, want) || strings.Contains(got, "PRIVATE") {
+			t.Errorf("unexpected Harbor message for %q: %s", expiry, got)
+		}
+	}
 	message := render("homelab.discord.message", alerts{firing, resolved})
 	for _, want := range []string{"kepler", "homelab", "warning", "2026-09-07 12:00 UTC", "2026-09-07 13:00 UTC", "Previous condition:", "https://example.com/runbook", "docs/alerting.md", "Backup age 10d"} {
 		if !strings.Contains(message, want) {

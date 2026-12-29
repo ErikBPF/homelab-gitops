@@ -13,7 +13,11 @@ groups:
         noDataState: OK
         execErrState: KeepLast
         annotations:
-          summary: 'Check the {{ $labels.source }} report{{ with $labels.repository }} for {{ . }}{{ end }} and its collection time.'
+          summary: >-
+            {{ if $labels.expiry }}Harbor robot expiry ({{ $labels.expiry }}) — {{ $values.B.Value }} affected.
+            {{ if eq $labels.expiry "due" }}Seven days or less remain.{{ end }}
+            Check the private Discovery inventory before rotating.
+            {{ else }}Check the {{ $labels.source }} report{{ with $labels.repository }} for {{ . }}{{ end }} and its collection time.{{ end }}
         labels: &security
           severity: warning
           category: security
@@ -26,6 +30,15 @@ groups:
               instant: true
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
+                (
+                  max by (instance, source, expiry) (
+                    homelab_observation_robots{instance="discovery",source="harbor",expiry=~"due|expired|unknown"} > 0
+                  )
+                  and on (instance, source) homelab_observation_healthy{instance="discovery",source="harbor"}
+                  and on (instance, source) (homelab_observation_timestamp_seconds{instance="discovery",source="harbor"} >= time() - 8*3600)
+                  and on (instance, source) (homelab_observation_timestamp_seconds{instance="discovery",source="harbor"} <= time())
+                )
+                or on (instance, source, repository)
                 (
                   group by (instance, source, repository) (homelab_observation_healthy)
                   unless
