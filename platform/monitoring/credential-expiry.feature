@@ -16,3 +16,10 @@ Feature: Discord receives credential review warnings
     When its earliest listed deadline enters the review window
     Then the alert identifies multiple IDs without assuming which is installed
     And missing count evidence cannot silence the deadline
+
+  Scenario: Harbor robot deadlines explain the Discord warning
+    Given a fresh Discovery inventory of enabled Harbor robots
+    When some deadlines are within seven days, expired or unknown
+    Then each affected category reports its count without a duplicate generic warning
+    And unlimited or later deadlines stay visible on the dashboard
+    And stale or missing evidence retains the report warning
