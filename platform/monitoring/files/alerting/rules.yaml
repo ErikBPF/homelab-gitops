@@ -2287,7 +2287,7 @@ groups:
         noDataState: Alerting
         execErrState: KeepLast
         annotations:
-          summary: "Fewer than three etcd metrics targets have been up for 5m"
+          summary: "Kepler cp-1 etcd metrics have been missing or down for 5m"
         labels:
           severity: critical
         data:
@@ -2298,7 +2298,7 @@ groups:
               refId: A
               instant: true
               datasource: {type: prometheus, uid: prometheus}
-              expr: clamp_min(3 - count(up{job="etcd"} == 1), 0)
+              expr: 1 - (max(up{job="etcd",cluster="homelab",instance="cp-1"}) or vector(0))
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: reduce, expression: A, reducer: last, datasource: {type: __expr__, uid: __expr__}}
