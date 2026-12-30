@@ -15,6 +15,8 @@ Feature: Discord receives credential review warnings
     Given several IDs for one required reader
     When its earliest listed deadline enters the review window
     Then the alert identifies multiple IDs without assuming which is installed
+    And Discord shows the listed count and earliest UTC deadline when known
+    And unknown deadlines do not display a date
     And missing count evidence cannot silence the deadline
 
   Scenario: Harbor robot deadlines explain the Discord warning

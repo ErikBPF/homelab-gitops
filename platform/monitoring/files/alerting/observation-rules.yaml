@@ -120,10 +120,10 @@ groups:
         execErrState: KeepLast
         annotations:
           summary: >-
-            {{ $labels.reader }} review stage {{ $values.B.Value }}. Earliest listed deadline.
-            {{ with $values.D }}{{ if gt .Value 1.0 }}Multiple IDs listed.{{ else if le .Value 0.0 }}No verified inventory.{{ end }}{{ end }}
-            Verify the installed generation separately. Stages 1–4 mean 14, 10, 7 or 3 days left.
-            Stage 5 means expired or unknown.
+            {{ .Labels.reader }} review stage {{ .Values.B.Value }}.
+            {{ with .Values.D }}{{ if gt .Value 1.0 }}{{ printf "%.0f" .Value }} IDs listed. Older IDs may expire first.{{ else if eq .Value 1.0 }}1 ID listed.{{ else if eq .Value 0.0 }}No IDs listed.{{ else }}Inventory unavailable.{{ end }}{{ else }}Inventory unavailable.{{ end }}
+            Earliest listed expiry: {{ with .Values.E }}{{ if gt .Value 0.0 }}{{ (toTime .Value).UTC.Format "2006-01-02 15:04 MST" }}{{ else }}unknown{{ end }}{{ else }}unknown{{ end }}.
+            Verify the installed ID before rotation. Stages 1–4: 14/10/7/3 days. Stage 5: expired or unknown.
         labels:
           <<: *security
           stage: '{{ $$values.B.Value }}'
@@ -160,6 +160,15 @@ groups:
               datasource: {type: prometheus, uid: prometheus}
               expr: >-
                 max by (reader) (homelab_approle_ids{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(challenger|discovery|endeavour|kepler)"})
+          - refId: E
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: E
+              instant: true
+              datasource: {type: prometheus, uid: prometheus}
+              expr: >-
+                min by (reader) (homelab_approle_expiry_seconds{instance="discovery",reader=~"kepler-reader|endeavour-reader|harbor-(challenger|discovery|endeavour|kepler)"})
       - uid: approle-collector-failed
         title: AppRole expiry evidence unavailable
         condition: C
