@@ -13,10 +13,10 @@ import sys
 
 import yaml
 
-assert len(list(yaml.safe_load_all(pathlib.Path(sys.argv[1]).read_text()))) == 3
+assert len(list(yaml.safe_load_all(pathlib.Path(sys.argv[1]).read_text()))) == 4
 PY
 
-for project in homelab home-services; do
+for project in homelab home-services home-services-ntfy; do
   test "$(yq -r "select(.metadata.name == \"$project\") | .spec.sourceRepos[]" "$projects")" = "$repo"
 done
 
@@ -83,7 +83,7 @@ for path in root.glob("*.yaml"):
             continue
         project = document["spec"]["project"]
         namespace = document["spec"]["destination"]["namespace"]
-        if project in {"homelab", "home-services"}:
+        if project in {"homelab", "home-services", "home-services-ntfy"}:
             options = document["spec"].get("syncPolicy", {}).get("syncOptions", [])
             assert "CreateNamespace=true" not in options, path
             assert namespace in namespaces, (path, namespace)

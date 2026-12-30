@@ -1,0 +1,105 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: isolate-ntfy}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traefik}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+      ports: [{protocol: TCP, port: 8080}]
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ntfy-auth
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: vault-home-services}
+  target: {name: ntfy-auth}
+  data:
+    - secretKey: NTFY_AUTH_USERS
+      remoteRef: {key: home-services/ntfy, property: NTFY_AUTH_USERS}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ntfy
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [ntfy.homelab.pastelariadev.com]
+      secretName: ntfy-ingress-tls
+  rules:
+    - host: ntfy.homelab.pastelariadev.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: ntfy, port: {number: 80}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ntfy}
+spec:
+  type: ClusterIP
+  selector: {app: ntfy}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ntfy}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: ntfy}}
+  template:
+    metadata: {labels: {app: ntfy}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: ntfy
+          image: harbor.homelab.pastelariadev.com/dockerhub/binwiederhier/ntfy:v2.41.0@sha256:08ef0c00ff7d0d6b2bbd706944fdd3e0da30f317905426ffbc76c3d73d33cb90
+          args: [serve]
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: NTFY_BASE_URL, value: "https://ntfy.homelab.pastelariadev.com"}
+            - {name: NTFY_LISTEN_HTTP, value: ":8080"}
+            - {name: NTFY_ENABLE_SIGNUP, value: "false"}
+            - {name: NTFY_ENABLE_LOGIN, value: "false"}
+            # Read-only subscribers cannot acquire a rate visitor.
+            - {name: NTFY_VISITOR_SUBSCRIBER_RATE_LIMITING, value: "false"}
+            - {name: NTFY_AUTH_FILE, value: /var/lib/ntfy/auth.db}
+            - {name: NTFY_AUTH_DEFAULT_ACCESS, value: deny-all}
+            - name: NTFY_AUTH_USERS
+              valueFrom:
+                secretKeyRef: {name: ntfy-auth, key: NTFY_AUTH_USERS}
+            - {name: NTFY_AUTH_ACCESS, value: "conduit:up*:ro,publisher:up*:wo"}
+          volumeMounts:
+            - {name: auth, mountPath: /var/lib/ntfy}
+          readinessProbe:
+            httpGet: {path: /v1/health, port: http}
+          livenessProbe:
+            httpGet: {path: /v1/health, port: http}
+            initialDelaySeconds: 15
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+      volumes:
+        - name: auth
+          emptyDir: {sizeLimit: 32Mi}

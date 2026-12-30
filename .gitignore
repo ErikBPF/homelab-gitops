@@ -14,3 +14,6 @@ result-*
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Operator-only ntfy handoff
+/ntfy-runtime.secrets.json
