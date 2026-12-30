@@ -2,6 +2,7 @@ package alerting_test
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -246,6 +247,28 @@ func TestOrionSSH(t *testing.T) {
 		}
 		if result.String() != c.want {
 			t.Errorf("%s from %s: got %q, want %s", c.user, c.ip, result.String(), c.want)
+		}
+	}
+}
+
+func TestUniFiReceiptSummary(t *testing.T) {
+	source, err := exec.Command("yq", "-er", `.groups[].rules[] | select(.uid == "wazuh-unifi-ingestion-silent") | .annotations.summary`, "../platform/monitoring/files/alerting/wazuh-rules.yaml").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("values", "")
+	summary := template.Must(template.New("summary").Parse(os.ExpandEnv(string(source))))
+	for count, want := range map[int]string{1: "Routine UniFi syslog reached Loki", 0: "No routine receipt either", -1: "Routine receipt status unknown"} {
+		values := map[string]any{}
+		if count >= 0 {
+			values["D"] = map[string]float64{"Value": float64(count)}
+		}
+		var rendered bytes.Buffer
+		if err := summary.Execute(&rendered, map[string]any{"Values": values}); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(rendered.String(), want) || !strings.Contains(rendered.String(), "No UniFi CEF receipt") {
+			t.Errorf("unexpected summary for %d: %s", count, rendered.String())
 		}
 	}
 }

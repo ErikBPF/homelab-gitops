@@ -92,22 +92,32 @@ yq -e 'select(.kind == "StatefulSet" and .metadata.name == "wazuh-manager-worker
     .mountPath == "/var/ossec/ruleset/rules/100110-unifi.xml" and .readOnly == true)' "$render" >/dev/null
 yq -r 'select(.kind == "ConfigMap" and .metadata.name == "wazuh-conf") | .data["unifi.xml"]' "$render" |
   python3 -c 'import re, sys, xml.etree.ElementTree as ET
-rule = ET.parse(sys.stdin).find("rule")
-assert rule.attrib == {"id":"100110", "level":"3", "ignore":"60"}
-assert rule.findtext("options") == "no_full_log"
-for field in ("location", "match"):
-    assert rule.find(field).get("type") == "pcre2"
-assert re.fullmatch(rule.findtext("location"), "10.250.0.1")
-assert not re.search(rule.findtext("location"), "10.250.0.10")
-pattern = rule.findtext("match")
+cef, routine = ET.parse(sys.stdin).findall("rule")
+for rule, number in ((cef, "100110"), (routine, "100111")):
+    assert rule.attrib == {"id":number, "level":"3", "ignore":"60"}
+    assert rule.findtext("options") == "no_full_log"
+    for field in ("location", "match"):
+        assert rule.find(field).get("type") == "pcre2"
+    assert re.fullmatch(rule.findtext("location"), "10.250.0.1")
+    assert not re.search(rule.findtext("location"), "10.250.0.10")
+pattern = cef.findtext("match")
 for product in ("Network", "Protect", "OS"):
     for prefix in ("CEF:", ""):
         assert re.search(pattern, prefix + "0|Ubiquiti|UniFi " + product + "|1|2|test|3|")
-assert not re.search(pattern, "CEF:0|Other|UniFi OS|1|2|test|3|")'
+assert not re.search(pattern, "CEF:0|Other|UniFi OS|1|2|test|3|")
+pattern = routine.findtext("match")
+assert re.search(pattern, "UDM ubios-udapi-server[123]: example")
+assert re.search(pattern, "<14>Dec 30 14:00:22 UDM UDM ubios-udapi-server[123]: example")
+assert not re.search(pattern, "UDM other[123]: example")
+assert not re.search(pattern, "CEF:0|Ubiquiti|UniFi OS|1|2|test|3|")'
 
 yq -o=json '.groups[].rules[] | select(.uid == "wazuh-unifi-ingestion-silent")' \
   "$root/platform/monitoring/files/alerting/wazuh-rules.yaml" | jq -e '
   .for == "5m" and .noDataState == "Alerting" and .labels.severity == "critical" and
   .data[0].datasourceUid == "loki" and
   .data[0].model.expr == "sum(count_over_time({job=\"wazuh-alerts\",rule_id=\"100110\"}[15m])) or vector(0)" and
-  .data[2].model.conditions[0].evaluator == {"type":"lt","params":[1]}' >/dev/null
+  .data[2].model.conditions[0].evaluator == {"type":"lt","params":[1]} and
+  .condition == "C" and .data[1].model.expression == "A" and .data[2].model.expression == "B" and
+  .data[3].refId == "D" and .data[3].model.instant and
+  .data[3].model.expr == "sum(count_over_time({job=\"wazuh-alerts\",rule_id=\"100111\"}[15m])) or vector(0)" and
+  (.annotations.summary | contains(".Values.D"))' >/dev/null

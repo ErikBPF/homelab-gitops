@@ -5,4 +5,10 @@
     <description>UniFi CEF received from the Kepler relay</description>
     <options>no_full_log</options>
   </rule>
+  <rule id="100111" level="3" ignore="60">
+    <location type="pcre2">^10\.250\.0\.1$</location>
+    <match type="pcre2">^(?:\x3c\d{1,3}\x3e[A-Z][a-z]{2} +\d{1,2} [\d:]{8} [\w.-]+ )?[\w.-]+ ubios-udapi-server\[\d+\]: </match>
+    <description>Routine UniFi syslog received from the Kepler relay</description>
+    <options>no_full_log</options>
+  </rule>
 </group>
