@@ -60,7 +60,7 @@ groups:
         annotations:
           summary: >-
             No UniFi CEF receipt reached Loki through Wazuh in 15 minutes.
-            {{ with $values.D }}{{ if gt .Value 0.0 }}Routine UniFi syslog reached Loki. Check gateway CEF output and rule 100110.{{ else }}No routine receipt either. Check gateway, Kepler relay, Wazuh and Loki.{{ end }}{{ else }}Routine receipt status unknown.{{ end }}
+            {{ with .Values.D }}{{ if gt .Value 0.0 }}Routine UniFi syslog reached Loki. Check gateway CEF output and rule 100110.{{ else }}No routine receipt either. Check gateway, Kepler relay, Wazuh and Loki.{{ end }}{{ else }}Routine receipt status unknown.{{ end }}
           runbook_url: https://github.com/ErikBPF/homelab-gitops/blob/main/docs/wazuh-monitoring.md#unifi-ingestion
         labels: {severity: critical, category: security, host: kepler}
         data:

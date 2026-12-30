@@ -51,3 +51,18 @@ procedure alongside the narrower rollback. The change does not establish
 whether the gateway emits CEF during quiet periods or how a priority-prefixed
 CEF message would be decoded. Inspect actual gateway output before
 changing the existing CEF matcher.
+
+## Provisioning feedback on b1179f1
+
+[Review](https://github.com/ErikBPF/homelab-gitops/pull/337#issuecomment-8225246381)
+raised environment expansion of query D. Grafana 13.3.0
+[reads annotation values raw](https://github.com/grafana/grafana/blob/v13.3.0/pkg/services/provisioning/alerting/rules_types.go#L150-L151)
+and [binds the template variable to .Values](https://github.com/grafana/grafana/blob/v13.3.0/pkg/services/ngalert/state/template/template.go#L137).
+The deployed AppRole annotation also preserved a single dollar sign.
+Using a doubled dollar sign here could therefore break template parsing.
+
+The summary now uses the direct field `.Values.D`. A defensive test with
+environment expansion and an empty variable reproduced the unknown result
+for both positive and zero counts before the change. Positive, zero and
+missing counts pass afterward. This exercises the reviewer's failure mode
+without assuming the installed provisioner expands annotation values.

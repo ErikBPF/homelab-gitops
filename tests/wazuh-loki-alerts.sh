@@ -120,4 +120,4 @@ yq -o=json '.groups[].rules[] | select(.uid == "wazuh-unifi-ingestion-silent")' 
   .condition == "C" and .data[1].model.expression == "A" and .data[2].model.expression == "B" and
   .data[3].refId == "D" and .data[3].model.instant and
   .data[3].model.expr == "sum(count_over_time({job=\"wazuh-alerts\",rule_id=\"100111\"}[15m])) or vector(0)" and
-  (.annotations.summary | contains("$values.D"))' >/dev/null
+  (.annotations.summary | contains(".Values.D"))' >/dev/null

@@ -2,6 +2,7 @@ package alerting_test
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -255,14 +256,15 @@ func TestUniFiReceiptSummary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	summary := template.Must(template.New("summary").Parse("{{$values := .}}" + string(source)))
+	t.Setenv("values", "")
+	summary := template.Must(template.New("summary").Parse(os.ExpandEnv(string(source))))
 	for count, want := range map[int]string{1: "Routine UniFi syslog reached Loki", 0: "No routine receipt either", -1: "Routine receipt status unknown"} {
 		values := map[string]any{}
 		if count >= 0 {
 			values["D"] = map[string]float64{"Value": float64(count)}
 		}
 		var rendered bytes.Buffer
-		if err := summary.Execute(&rendered, values); err != nil {
+		if err := summary.Execute(&rendered, map[string]any{"Values": values}); err != nil {
 			t.Fatal(err)
 		}
 		if !strings.Contains(rendered.String(), want) || !strings.Contains(rendered.String(), "No UniFi CEF receipt") {
