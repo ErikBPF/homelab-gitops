@@ -39,6 +39,15 @@ message and limits repeated matches to one per minute. The existing Alloy
 shipper uses the event timestamp. The receipt does not count traffic, prove
 complete delivery or classify the event.
 
+Rule 100111 recognizes routine `ubios-udapi-server` messages from the same
+relay. The gateway repeats the hostname after the syslog header. Wazuh
+may strip the first hostname and timestamp or retain the priority-prefixed
+header. The rule accepts either form. This diagnostic receipt
+uses the same rate limit and omits the raw message. A positive count in
+query D proves some routine messages arrived. Zero can also mean the
+message format changed or the appliance was quiet. Only CEF receipts
+can clear the alert.
+
 Grafana checks `sum(count_over_time({job="wazuh-alerts",rule_id="100110"}[15m])) or vector(0)`
 every minute. Zero for five consecutive minutes pages the incidents channel.
 Allow about 20 minutes after the last event. A quiet appliance can also trigger
@@ -55,5 +64,8 @@ the alert. Check Loki health independently if evaluation errors occur.
    The alert should remain active if the new Kepler relay has not booted yet.
 
 The ConfigMap uses a subPath mount. Roll the worker after future XML changes.
-For rollback retire the alert UID in deleteRules and remove the mount and file
-together. Worker replacement briefly disconnects agents.
+To roll back the diagnostic, revert query D, the annotation and rule 100111
+together and roll the worker. Worker replacement briefly disconnects agents.
+
+To remove UniFi monitoring entirely, retire the alert UID in `deleteRules`
+and remove the mount and XML file together.

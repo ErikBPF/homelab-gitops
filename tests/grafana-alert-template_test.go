@@ -249,3 +249,24 @@ func TestOrionSSH(t *testing.T) {
 		}
 	}
 }
+
+func TestUniFiReceiptSummary(t *testing.T) {
+	source, err := exec.Command("yq", "-er", `.groups[].rules[] | select(.uid == "wazuh-unifi-ingestion-silent") | .annotations.summary`, "../platform/monitoring/files/alerting/wazuh-rules.yaml").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := template.Must(template.New("summary").Parse("{{$values := .}}" + string(source)))
+	for count, want := range map[int]string{1: "Routine UniFi syslog reached Loki", 0: "No routine receipt either", -1: "Routine receipt status unknown"} {
+		values := map[string]any{}
+		if count >= 0 {
+			values["D"] = map[string]float64{"Value": float64(count)}
+		}
+		var rendered bytes.Buffer
+		if err := summary.Execute(&rendered, values); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(rendered.String(), want) || !strings.Contains(rendered.String(), "No UniFi CEF receipt") {
+			t.Errorf("unexpected summary for %d: %s", count, rendered.String())
+		}
+	}
+}
