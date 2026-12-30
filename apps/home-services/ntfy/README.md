@@ -58,9 +58,16 @@ Verify both namespaced Issuers (`ntfy-bootstrap`, `ntfy-ca`) and Certificates
 `ntfy-auth`, healthy Deployment and enforced network policy. Export **only**
 the public CA from the leaf Secret for SWAG using the approved context.
 
-```sh
-kubectl --context homelab -n ntfy get secret ntfy-ingress-tls \
-  -o jsonpath='{.data.ca\\.crt}' | base64 -d
+```bash
+set -euo pipefail
+ca=$(mktemp)
+trap 'rm -f "$ca"' EXIT
+kubectl --context "${KUBE_CONTEXT:-homelab}" -n ntfy get secret ntfy-ingress-tls \
+  --allow-missing-template-keys=false -o jsonpath='{.data.ca\.crt}' | base64 -d >"$ca"
+openssl x509 -in "$ca" -noout -ext basicConstraints | grep -q 'CA:TRUE'
+openssl verify -check_ss_sig -CAfile "$ca" "$ca" >&2
+openssl x509 -in "$ca" -noout -fingerprint -sha256 >&2
+openssl x509 -in "$ca" -outform PEM
 ```
 
 Pin the verified public PEM at `/config/nginx/ntfy/ca.pem` only for this
