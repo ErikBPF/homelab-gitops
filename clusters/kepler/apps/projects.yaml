@@ -139,3 +139,24 @@ spec:
     - {group: policy, kind: PodDisruptionBudget}
     - {group: rbac.authorization.k8s.io, kind: Role}
     - {group: rbac.authorization.k8s.io, kind: RoleBinding}
+---
+# Keep namespaced issuance out of the shared home-services project.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: home-services-ntfy
+  namespace: argocd
+  annotations: {argocd.argoproj.io/sync-wave: "-10"}
+spec:
+  sourceRepos:
+    - ssh://git@ssh.github.com:443/ErikBPF/homelab-gitops.git
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: ntfy}
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: cert-manager.io, kind: Certificate}
+    - {group: cert-manager.io, kind: Issuer}
+    - {group: external-secrets.io, kind: ExternalSecret}
+    - {group: networking.k8s.io, kind: Ingress}
+    - {group: networking.k8s.io, kind: NetworkPolicy}

@@ -58,6 +58,10 @@ bootstrap-runtime-secrets:
 rotate-grafana-admin-password:
     scripts/rotate-grafana-admin-password.sh
 
+# Create-only bcrypt records. Operator token on stdin, passwords in ntfy-runtime.secrets.json.
+bootstrap-ntfy-runtime:
+    uv run --no-project --no-build --with bcrypt==5.0.0 python scripts/bootstrap-ntfy-runtime.py
+
 # Fill missing runtime settings after provisioning the Cognee pull configuration. Operator token on stdin.
 bootstrap-cognee-runtime:
     scripts/bootstrap-cognee-runtime.sh

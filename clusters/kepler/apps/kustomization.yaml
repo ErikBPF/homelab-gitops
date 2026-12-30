@@ -14,6 +14,7 @@ resources:
   - traefik.yaml
   - ha-history.yaml
   - ha-tts.yaml
+  - ntfy.yaml
   - loki.yaml
   - monitoring.yaml
   - scrutiny.yaml

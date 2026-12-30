@@ -11,6 +11,7 @@ COMPONENTS = (
     "apps/home-services/changedetection",
     "apps/home-services/ha-history",
     "apps/home-services/ha-tts",
+    "apps/home-services/ntfy",
     "platform/cert-manager",
     "platform/clickhouse-operator",
     "platform/monitoring",

@@ -1,0 +1,42 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ntfy-bootstrap
+  annotations: {argocd.argoproj.io/sync-wave: "-4"}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ntfy-ca
+  annotations: {argocd.argoproj.io/sync-wave: "-3"}
+spec:
+  secretName: ntfy-ca
+  isCA: true
+  commonName: ntfy ingress CA
+  duration: 43800h
+  renewBefore: 2160h
+  # SWAG trusts this CA only for ntfy. Key rollover needs overlapping trust.
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Never}
+  issuerRef: {name: ntfy-bootstrap, kind: Issuer}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ntfy-ca
+  annotations: {argocd.argoproj.io/sync-wave: "-2"}
+spec:
+  ca: {secretName: ntfy-ca}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ntfy-ingress
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+spec:
+  secretName: ntfy-ingress-tls
+  issuerRef: {name: ntfy-ca, kind: Issuer}
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  dnsNames: [ntfy.homelab.pastelariadev.com]
+  usages: [digital signature, server auth]

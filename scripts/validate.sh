@@ -53,6 +53,8 @@ for contract in \
   tests/chart-image-parity.py \
   tests/path-boundary-contract.sh \
   tests/ha-history.py \
+  tests/ntfy.py \
+  tests/ntfy-runtime.py \
   tests/resource-contract.sh \
   tests/platform-prerequisites-contract.sh \
   tests/lane-secretstore-contract.sh \
