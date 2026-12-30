@@ -83,8 +83,16 @@ scenario = "Distinguish overlapping IDs from installed expiry"
 assert (root / "platform/monitoring/credential-expiry.feature").read_text().count("Scenario: " + scenario) == 1
 reader = all_rules[reader_uid]
 summary = reader["annotations"]["summary"]
-assert "{{ if gt .Value 1.0 }}Multiple IDs listed." in summary, scenario
-assert "Earliest listed" in summary and "installed" in summary and "$values.D" in summary, scenario
+assert "Earliest listed" in summary and "installed" in summary, scenario
+assert any(item["refId"] == "E" for item in reader["data"]), "missing listed deadline"
+expiry = next(item["model"] for item in reader["data"] if item["refId"] == "E")
+assert expiry["instant"]
+tests.append({
+    "name": "earliest reader deadlines", "interval": "1m",
+    "input_series": [{"series": deadline % name, "values": "1799059845"} for name in (*required, "github")],
+    "promql_expr_test": [{"expr": expiry["expr"], "eval_time": "0m",
+        "exp_samples": [{"labels": f'{{reader="{name}"}}', "value": 1799059845} for name in required]}],
+})
 counts = next(item["model"] for item in reader["data"] if item["refId"] == "D")
 assert counts["instant"]
 for count in (None, -1, 1, 4):

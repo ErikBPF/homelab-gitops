@@ -274,16 +274,23 @@ leave Grafana evaluating the missing-report rule after publication stops.
 ## AppRole credential review
 
 Deploy only after [the Discovery collector](https://github.com/ErikBPF/homelab-iac/pull/237)
-has fresh series and all five required aliases have been confirmed. Reader
+has fresh series and all six required aliases have been confirmed. Reader
 warnings go through the existing security Discord route. Stage changes alter
 the alert label. Stages 1 through 4 start at 14, 10, 7 and 3 days. Stage 5
 means expired or unverified. Verify the installed generation privately before
-taking action. Unused IDs may have earlier deadlines. No alert authorizes
-a credential change. Endeavour and Challenger currently share a Harbor reader.
+taking action. The summary gives the count and earliest listed expiry in UTC.
+During rotation the earlier generation may still be valid. A successful pull
+does not identify every consumer or prove an older ID is safe to revoke.
+Compare the installed generation with issuer metadata privately before
+following the [rotation procedure](https://github.com/ErikBPF/desktop-nixos/blob/main/docs/behaviors/security-observation/reader-rotation.md).
+Kepler and Endeavour have personal readers. Discovery, Kepler, Endeavour
+and Challenger each have a separate Harbor reader. Missing count or expiry
+evidence never establishes a successful rotation.
 
 The separate collector warning covers missing, future or stale poll time
 (over 24 hours) and required lookup errors. Optional roles remain inventory
-only. Query errors follow the shared datasource policy. Run the two scenarios
-in platform/monitoring/credential-expiry.feature with tests/monitoring-promql.py.
+only. Query errors follow the shared datasource policy. Check [the scenarios](../platform/monitoring/credential-expiry.feature)
+with `python3 tests/monitoring-promql.py` and Discord output with
+`go test tests/grafana-alert-template_test.go`.
 Retire approle-reader-expiry and approle-collector-failed with deleteRules
 before withdrawing the collector.

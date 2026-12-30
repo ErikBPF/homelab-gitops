@@ -93,6 +93,45 @@ func TestDiscordMessage(t *testing.T) {
 			t.Errorf("unexpected Harbor message for %q: %s", expiry, got)
 		}
 	}
+	source, err = exec.Command("yq", "-er", `.groups[].rules[] | select(.uid == "approle-reader-expiry") | .annotations.summary`, "../platform/monitoring/files/alerting/observation-rules.yaml").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := template.Must(template.New("reader").Funcs(template.FuncMap{
+		"toTime": func(v float64) time.Time { return time.Unix(int64(v), 0) },
+	}).Parse("{{$labels := .Labels}}{{$values := .Values}}" + string(source)))
+	const deadline = 1799059845
+	for _, tc := range []struct {
+		values map[string]float64
+		want   string
+	}{
+		{map[string]float64{"D": 4, "E": deadline}, "4 IDs listed"},
+		{map[string]float64{"D": 1, "E": deadline}, "1 ID listed"},
+		{map[string]float64{"D": -1, "E": 0}, "Inventory unavailable"},
+		{map[string]float64{"D": 0, "E": 0}, "No IDs listed"},
+		{map[string]float64{"D": 7}, "7 IDs listed"},
+		{map[string]float64{"E": deadline}, "Inventory unavailable"},
+		{nil, "Inventory unavailable"},
+	} {
+		values := map[string]map[string]float64{"B": {"Value": 3}}
+		for ref, v := range tc.values {
+			values[ref] = map[string]float64{"Value": v}
+		}
+		a := firing
+		a.Labels = map[string]string{"reader": "harbor-kepler"}
+		var rendered bytes.Buffer
+		if err := reader.Execute(&rendered, map[string]any{"Labels": a.Labels, "Values": values}); err != nil {
+			t.Fatal(err)
+		}
+		a.Annotations = map[string]string{"summary": rendered.String()}
+		got := render("homelab.discord.message", alerts{a})
+		if !strings.Contains(got, tc.want) || !strings.Contains(got, "harbor-kepler") ||
+			!strings.Contains(got, "installed") || strings.Contains(got, "1970") ||
+			strings.Contains(got, "Earliest listed expiry: unknown") != (tc.values["E"] == 0) ||
+			strings.Contains(got, "2027-01-04 10:50 UTC") != (tc.values["E"] > 0) {
+			t.Errorf("unexpected reader message: %s", got)
+		}
+	}
 	message := render("homelab.discord.message", alerts{firing, resolved})
 	for _, want := range []string{"kepler", "homelab", "warning", "2026-09-07 12:00 UTC", "2026-09-07 13:00 UTC", "Previous condition:", "https://example.com/runbook", "docs/alerting.md", "Backup age 10d"} {
 		if !strings.Contains(message, want) {
