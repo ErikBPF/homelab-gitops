@@ -62,6 +62,10 @@ rotate-grafana-admin-password:
 bootstrap-ntfy-runtime:
     uv run --no-project --no-build --with bcrypt==5.0.0 python scripts/bootstrap-ntfy-runtime.py
 
+# Create only the Argus publisher bcrypt record. No change to mobile records.
+bootstrap-argus-ntfy-runtime:
+    uv run --no-project --no-build --with bcrypt==5.0.0 python scripts/bootstrap-ntfy-runtime.py --argus
+
 # Fill missing runtime settings after provisioning the Cognee pull configuration. Operator token on stdin.
 bootstrap-cognee-runtime:
     scripts/bootstrap-cognee-runtime.sh

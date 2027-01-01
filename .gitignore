@@ -17,3 +17,4 @@ __pycache__/
 
 # Operator-only ntfy handoff
 /ntfy-runtime.secrets.json
+/argus-ntfy-runtime.secrets.json

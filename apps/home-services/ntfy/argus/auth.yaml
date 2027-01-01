@@ -1,0 +1,12 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argus-ntfy-auth
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: vault-home-services}
+  target: {name: argus-ntfy-auth}
+  data:
+    - secretKey: NTFY_AUTH_USERS
+      remoteRef: {key: home-services/argus-ntfy, property: NTFY_AUTH_USERS}

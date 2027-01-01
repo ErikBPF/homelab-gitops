@@ -1,5 +1,8 @@
 """Check the private UnifiedPush workload and its access boundaries."""
+from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 
 import yaml
 
@@ -72,3 +75,43 @@ assert env["NTFY_AUTH_USERS"]["valueFrom"]["secretKeyRef"] == {
 assert set(env["NTFY_AUTH_ACCESS"]["value"].split(",")) == {"conduit:up*:ro", "publisher:up*:wo"}
 for option in ("ENABLE_SIGNUP", "ENABLE_LOGIN", "VISITOR_SUBSCRIBER_RATE_LIMITING"):
     assert env["NTFY_" + option]["value"] == "false"
+
+# Exercise the staged grant without changing the auto-synced application.
+with tempfile.TemporaryDirectory() as temp:
+    preview = Path(temp) / "ntfy"
+    shutil.copytree("apps/home-services/ntfy", preview)
+    config = preview / "kustomization.yaml"
+    desired = yaml.safe_load(config.read_text())
+    desired["resources"].append("argus/auth.yaml")
+    desired.setdefault("patches", []).append({"path": "argus/patches.yaml"})
+    config.write_text(yaml.safe_dump(desired))
+    staged = render(preview)
+assert all(r["metadata"]["namespace"] == "ntfy" for r in staged)
+assert [r for r in staged if r["kind"] not in ("Deployment", "ExternalSecret")] == [
+    r for r in resources if r["kind"] not in ("Deployment", "ExternalSecret")]
+stores = {r["metadata"]["name"]: r["spec"] for r in staged if r["kind"] == "ExternalSecret"}
+assert set(stores) == {"ntfy-auth", "argus-ntfy-auth"}
+for name, path in (("ntfy-auth", "home-services/ntfy"), ("argus-ntfy-auth", "home-services/argus-ntfy")):
+    eso = stores[name]
+    assert eso["secretStoreRef"] == {"kind": "ClusterSecretStore", "name": "vault-home-services"}
+    assert not eso.get("dataFrom") and eso["target"] == {"name": name}
+    assert eso["data"] == [{"secretKey": "NTFY_AUTH_USERS",
+                            "remoteRef": {"key": path, "property": "NTFY_AUTH_USERS"}}]
+deployment, = [r["spec"] for r in staged if r["kind"] == "Deployment"]
+container, = deployment["template"]["spec"]["containers"]
+staged_env = container.pop("env")
+container["env"] = pod["containers"][0]["env"]
+assert deployment == specs["Deployment"]
+for item in container["env"]:
+    if item["name"] not in ("NTFY_AUTH_USERS", "NTFY_AUTH_ACCESS"):
+        assert item in staged_env
+env = {e["name"]: e for e in staged_env}
+assert len(env) == len(staged_env) == len(container["env"]) + 2
+for var, name in (("MOBILE_AUTH_USERS", "ntfy-auth"), ("ARGUS_AUTH_USERS", "argus-ntfy-auth")):
+    assert list(env).index(var) < list(env).index("NTFY_AUTH_USERS")
+    assert env[var]["valueFrom"]["secretKeyRef"] == {"name": name, "key": "NTFY_AUTH_USERS"}
+assert env["NTFY_AUTH_USERS"]["value"] == "$(MOBILE_AUTH_USERS),$(ARGUS_AUTH_USERS)"
+assert set(env["NTFY_AUTH_ACCESS"]["value"].split(",")) == {
+    "conduit:up*:ro", "publisher:up*:wo",
+    "conduit:argus-incidents:ro", "svc-argus-ntfy-incident-publisher:argus-incidents:wo",
+}

@@ -85,3 +85,46 @@ it reads the environment at startup. In-memory notifications can be lost
 on restart. For rollback disable the sender, withdraw SWAG access and
 revoke credentials before reverting the Argo resources. Pruning can remove
 the namespace and CA. Recreating them requires a fresh SWAG trust pin.
+
+## Argus incident links (staged)
+
+The files under `argus/` are absent from the live Kustomization. The current
+subscriber and publisher keep their UnifiedPush permissions. Run
+`python3 tests/ntfy.py` to render both the current app and the proposed
+change in a temporary directory. Run `python3 tests/ntfy-runtime.py` to
+exercise the operator recipe with synthetic credentials and mocked transport.
+
+The proposed topic is `argus-incidents`. The phone reuses the `conduit`
+account for read access. Only `svc-argus-ntfy-incident-publisher` gets write
+access. A notification links to the incident in Discord. Receiving or opening
+it grants no remediation permission. Keep notification text generic and leave
+the decision, operator identity check and timeout in Discord.
+
+### Future activation
+
+1. Obtain separate authorization for provisioning and activation. Confirm
+   the target with the same operator checks used for the mobile bootstrap.
+2. Prepare the ignored, owner-only mode 0600 `argus-ntfy-runtime.secrets.json`
+   with only `ARGUS_NTFY_PASSWORD`, an independent random 43-character
+   base64url password. Feed the OpenBao operator token to
+   `just bootstrap-argus-ntfy-runtime` on stdin. It creates and verifies
+   a single bcrypt record under `secret/data/home-services/argus-ntfy`
+   using CAS zero. Existing mobile records are never read or written.
+3. Transfer the same publisher password to the dedicated sender through
+   its owner's sanctioned handoff. Remove the temporary handoff after
+   both transfers are verified. Do not put plaintext in the ESO lane.
+4. In a separate reviewed change append `argus/auth.yaml` to `resources`
+   and add `patches: [{path: argus/patches.yaml}]` in
+   `apps/home-services/ntfy/kustomization.yaml`. Promote the preview
+   assertions in `tests/ntfy.py` to the active render. Require no image
+   change. Check both ExternalSecrets and Deployment readiness. The
+   environment expands the two bcrypt lists in declaration order.
+5. Coordinate the exact topic route in SWAG and sender rollout last.
+   Verify denied anonymous access, reversed roles and cross-topic writes,
+   plus both mobile subscriptions. Use synthetic fixtures for testing.
+   A failed notification must never approve or suppress a decision.
+
+To roll back, stop incident publishing, withdraw its SWAG access and revert
+the two references in the Kustomization. Verify the base UnifiedPush route.
+The deployment reads its environment at startup and may lose in-memory
+notifications on restart. Revoke the dedicated credential separately.
