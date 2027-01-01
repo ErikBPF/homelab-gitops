@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy
+spec:
+  template:
+    spec:
+      containers:
+        - name: ntfy
+          env:
+            - name: MOBILE_AUTH_USERS
+              valueFrom:
+                secretKeyRef: {name: ntfy-auth, key: NTFY_AUTH_USERS}
+            - name: ARGUS_AUTH_USERS
+              valueFrom:
+                secretKeyRef: {name: argus-ntfy-auth, key: NTFY_AUTH_USERS}
+            - name: NTFY_AUTH_USERS
+              valueFrom: null
+              value: "$(MOBILE_AUTH_USERS),$(ARGUS_AUTH_USERS)"
+            - name: NTFY_AUTH_ACCESS
+              value: "conduit:up*:ro,publisher:up*:wo,conduit:argus-incidents:ro,svc-argus-ntfy-incident-publisher:argus-incidents:wo"
